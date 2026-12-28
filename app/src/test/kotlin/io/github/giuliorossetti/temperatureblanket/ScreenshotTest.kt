@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
@@ -176,6 +177,7 @@ class ScreenshotTest {
         compose.onNodeWithText("Usa We Love Yarn Mega Ball").performClick()
         waitForText("Confronta i negozi")
         shoot("12-tinte-scelte")
+        compose.onNodeWithText("Confronta i negozi").assertIsDisplayed()
         runBlocking {
             val view = container.repository.observe(id).first()!!
             assertEquals(1200, view.blanket.ballMetres)

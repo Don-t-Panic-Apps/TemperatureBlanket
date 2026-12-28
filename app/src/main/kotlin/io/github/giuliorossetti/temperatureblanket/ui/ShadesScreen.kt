@@ -27,11 +27,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,7 +50,6 @@ import io.github.giuliorossetti.temperatureblanket.core.LineMatch
 import io.github.giuliorossetti.temperatureblanket.core.ShadeMatch
 import io.github.giuliorossetti.temperatureblanket.data.CalendarView
 import io.github.giuliorossetti.temperatureblanket.data.YarnShadeEntity
-import kotlinx.coroutines.launch
 
 /** Pagine di vendita. Nessun collegamento è affiliato. */
 object Shops {
@@ -86,11 +85,17 @@ fun ShadesScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit) 
     val lines by model.lines.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     val list = rememberLazyListState()
-    val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<YarnShadeEntity?>(null) }
 
     Scaffold(topBar = { BackBar("Tinte in commercio", onBack) }) { padding ->
         val view = current ?: return@Scaffold
+        // Il riepilogo compare in cima: ci si va solo dopo che è stato inserito, altrimenti resta fuori vista.
+        val chosen = view.shades.values.firstOrNull()?.lineName
+        var shown by rememberSaveable { mutableStateOf(chosen) }
+        LaunchedEffect(chosen) {
+            if (chosen != null && chosen != shown) list.animateScrollToItem(0)
+            shown = chosen
+        }
         LazyColumn(
             Modifier.padding(padding).imePadding(),
             state = list,
@@ -115,13 +120,7 @@ fun ShadesScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit) 
             when {
                 found == null -> item { Muted("Confronto le cartelle colori.") }
                 found.isEmpty() -> item { Muted("Nessun filato di questo spessore. Prova un altro nome, o un altro spessore in Gomitoli.") }
-                else -> items(found, key = { it.line.fullName }) { match ->
-                    LineRow(match, view) {
-                        model.useLine(match)
-                        // Il filato scelto compare in cima: ci si va, altrimenti sembrerebbe non essere successo nulla.
-                        scope.launch { list.scrollToItem(0) }
-                    }
-                 }
+                else -> items(found, key = { it.line.fullName }) { LineRow(it, view) { model.useLine(it) } }
             }
             item(key = "credits") {
                 Muted(
