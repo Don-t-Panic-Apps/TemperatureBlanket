@@ -4,24 +4,27 @@
 
 # Temperature Blanket
 
-App Android nativa che colora ogni giorno secondo la sua temperatura, come le coperte a maglia in cui ogni riga racconta una giornata. Scegli una località e un periodo, anche futuro: ogni giorno prende il suo colore quando è interamente trascorso e i suoi dati sono completi.
+App Android nativa per chi lavora a maglia o all'uncinetto una coperta delle temperature: una riga al giorno, nel colore della temperatura di quel giorno. Dice quale filo usare per la prossima riga, mostra la coperta che cresce sui ferri e stima quanti gomitoli comprare. Ogni giorno prende il suo colore quando è interamente trascorso e i suoi dati sono completi.
 
 ## Che cosa fa
 
+- **Anteprima della coperta** fino all'ultimo giorno colorato, con la prossima riga da lavorare e il codice del colore da copiare. "Immagina il resto" completa i giorni futuri con i colori dell'anno scorso.
+- **Stima dei gomitoli** per colore, partendo da misure proposte e dagli anni passati nella stessa località. La lista si può condividere.
 - **Località** da ricerca, da posizione approssimativa letta una sola volta, o da coordinate. Non serve mai la posizione in background.
 - **Tre aggregati** delle temperature orarie: media, mediana e media IQR. Cambiarli ricolora il calendario senza riscaricare nulla.
 - **Due scale** a fasce discrete: soglie assolute in °C, oppure percentili dello storico locale nella stessa stagione. Si sceglie il numero di fasce (da 2 a 20), le soglie, una delle sei palette o i singoli colori, sia alla creazione sia dopo, con anteprima dei giorni che cambierebbero.
-- **Marcatura manuale** dei giorni colorati, indipendente dal colore e conservata a ogni ricalcolo.
+- **Righe fatte**: segni i giorni già lavorati, uno per uno o tutti fino a una data. Il segno è indipendente dal colore e resta a ogni ricalcolo.
 - **Aggiornamento automatico** con recupero dei giorni saltati e una sola notifica per i nuovi colori.
 
 ## Uso
 
-1. Tocca **Nuovo calendario**, scegli località, periodo, aggregato e scala. L'app chiede il permesso di notifica; se lo neghi, i nuovi colori vengono segnalati al suo interno.
+1. Tocca **Nuova coperta**, scegli località, periodo, aggregato e scala. L'app chiede il permesso di notifica; se lo neghi, i nuovi colori vengono segnalati al suo interno.
 2. I giorni passati si caricano a lotti, con avanzamento visibile. La scala percentile richiede prima lo storico: con vent'anni servono uno o due minuti.
-3. Tocca un giorno per vedere valore, fascia, statistiche, ore utilizzate, fonte e versione del dato, e per marcarlo.
-4. Dal menu del calendario puoi modificare la scala, interrompere o riprendere il monitoraggio, eliminare il calendario. Interrompere conserva tutti i dati.
+3. In **Coperta** trovi l'anteprima e la prossima riga da lavorare, in **Calendario** i mesi e i colori, in **Gomitoli** misure e filato.
+4. Tocca un giorno per vedere valore, fascia, statistiche, ore utilizzate, fonte e versione del dato, e per segnarlo come fatto.
+5. Dal menu puoi modificare la scala, cambiare aggregato, interrompere o riprendere gli aggiornamenti, eliminare la coperta. Interrompere conserva tutti i dati.
 
-Il colore non è mai l'unica informazione. Ogni cella riporta il numero della fascia; `~` indica un dato provvisorio, `…` l'attesa dei dati, `½` ore mancanti, `!` un errore e `✓` la tua marcatura.
+Il colore non è mai l'unica informazione. Ogni cella riporta il numero della fascia; `~` indica un dato provvisorio, `…` l'attesa dei dati, `½` ore mancanti, `!` un errore e `✓` una riga fatta.
 
 ## Build
 
@@ -75,6 +78,16 @@ Le fasce si possono aggiungere ai due estremi, dividere, togliere o generare tut
 
 Le soglie percentili sono congelate con periodo, fonte e versione, per tutti e tre gli aggregati. Ogni modifica o ricalibrazione crea una **nuova versione proposta**: vedi quali giorni cambierebbero e decidi se applicarla.
 
+## Stima dei gomitoli
+
+La larghezza è libera; la lunghezza dipende da giorni, righe al giorno e altezza di una riga. L'app propone le misure usuali (culla, plaid, letto singolo, matrimoniale) che si raggiungono con un numero intero di righe al giorno.
+
+**Filo per riga**, in multipli della larghezza: maglia rasata e legaccio 4,1, maglia bassa 8, maglia alta 14. Per la maglia rasata il valore viene dal modello di Munden per i tessuti a maglia; gli altri sono approssimati dai consumi relativi misurati da [Interweave](https://interweave.com/article/knitting/yarn-usage-knitting-vs-crochet-experiment) e dalle altezze tipiche delle righe. Chi misura il filo di una propria riga di prova può sostituirlo alla stima, ed è la scelta più precisa.
+
+**Giorni futuri.** I giorni già colorati contano per quello che sono. Per gli altri, ciascuno degli ultimi 10 anni completi è un possibile seguito, con la stessa scala e lo stesso aggregato. Per ogni colore si prende la quantità sufficiente in 8 anni su 10, poi si aggiungono il 10% di margine e 30 cm di codine a ogni cambio di colore. I colori presenti solo in pochi anni sono indicati come "aspetta a comprarlo".
+
+Lo storico si scarica la prima volta che serve e resta salvato. Bordi, frange e rifiniture non sono compresi.
+
 ## Politica di aggiornamento
 
 | Età del giorno | Fonte | Risultato |
@@ -99,12 +112,14 @@ Le soglie percentili sono congelate con periodo, fonte e versione, per tutti e t
 - **Notifiche.** Il giorno è registrato come notificato subito prima dell'invio: un'interruzione in quell'istante può far perdere un avviso, mai duplicarlo. Il colore resta segnalato nell'app.
 - **Risoluzione.** ERA5-Land ha celle di circa 11 km. I valori descrivono l'area, non una via né una stazione.
 - **Percentili e fonti.** Un giorno provvisorio proviene da una fonte diversa dallo storico di confronto; la differenza sparisce al consolidamento.
+- **Gomitoli.** È una stima: la tensione della mano può spostarla parecchio. Conviene comprare filato restituibile o tenere conto del bagno di colore.
 - L'interfaccia è solo in italiano, e il periodo di un calendario non si modifica dopo la creazione.
 
 ## Fonti e attribuzioni
 
 - Dati meteo di [Open-Meteo.com](https://open-meteo.com/), licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). L'accesso gratuito è per [uso non commerciale](https://open-meteo.com/en/terms) entro 10.000 chiamate al giorno: per un uso commerciale serve un piano a pagamento.
 - ERA5 ed ERA5-Land: Copernicus Climate Change Service (C3S) ed ECMWF. Contiene informazioni modificate del Copernicus Climate Change Service; né la Commissione europea né ECMWF sono responsabili dell'uso che ne viene fatto.
+- Caratteri Grandstander e Nunito, licenza SIL OFL 1.1, testi in [`docs/licenze`](docs/licenze).
 - Ricerca delle località basata su [GeoNames](https://www.geonames.org/).
 
 Le coordinate scelte vengono inviate soltanto a Open-Meteo per ottenere i dati. L'app non ha un proprio server né strumenti di tracciamento.
