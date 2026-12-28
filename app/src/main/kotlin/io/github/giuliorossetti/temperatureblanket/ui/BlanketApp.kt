@@ -1,0 +1,45 @@
+package io.github.giuliorossetti.temperatureblanket.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import io.github.giuliorossetti.temperatureblanket.AppContainer
+
+/** Pila di schermate salvabile: "home", "new", "calendar/<id>", "scale/<id>". */
+@Composable
+fun BlanketApp(container: AppContainer, requestedCalendar: Long?, onRequestHandled: () -> Unit) {
+    var stack by rememberSaveable { mutableStateOf(arrayListOf("home")) }
+    fun open(route: String) {
+        stack = ArrayList(stack + route)
+    }
+    fun back() {
+        if (stack.size > 1) stack = ArrayList(stack.dropLast(1))
+    }
+
+    LaunchedEffect(requestedCalendar) {
+        if (requestedCalendar != null) {
+            stack = arrayListOf("home", "calendar/$requestedCalendar")
+            onRequestHandled()
+        }
+    }
+    BackHandler(enabled = stack.size > 1) { back() }
+
+    val route = stack.last()
+    val id = route.substringAfter('/', "").toLongOrNull()
+    when {
+        route == "new" -> NewCalendarScreen(
+            container,
+            onBack = ::back,
+            onCreated = { stack = arrayListOf("home", "calendar/$it") },
+        )
+        route.startsWith("calendar/") && id != null -> CalendarScreen(
+            container, id, onBack = ::back, onEditScale = { open("scale/$id") },
+        )
+        route.startsWith("scale/") && id != null -> ScaleScreen(container, id, onBack = ::back)
+        else -> HomeScreen(container, onOpen = { open("calendar/$it") }, onNew = { open("new") })
+    }
+}

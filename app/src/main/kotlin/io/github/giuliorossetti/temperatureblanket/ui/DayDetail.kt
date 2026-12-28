@@ -1,0 +1,106 @@
+package io.github.giuliorossetti.temperatureblanket.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import io.github.giuliorossetti.temperatureblanket.core.Aggregate
+import io.github.giuliorossetti.temperatureblanket.core.Palette
+import io.github.giuliorossetti.temperatureblanket.core.ScaleType
+import io.github.giuliorossetti.temperatureblanket.data.CalendarView
+import io.github.giuliorossetti.temperatureblanket.data.DayView
+import java.time.Instant
+import java.time.LocalDate
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DayDetail(view: CalendarView, date: LocalDate, now: Instant, onMark: (Boolean) -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        DayDetailContent(view, date, now, onMark)
+    }
+}
+
+@Composable
+fun DayDetailContent(view: CalendarView, date: LocalDate, now: Instant, onMark: (Boolean) -> Unit) {
+    val state = view.stateOf(date, now)
+    val day = view.days[date]
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(Texts.longDate(date), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+        if (day?.band != null && day.value != null) BandHeader(view, day, day.band, day.value)
+        Column {
+            Text(state.label, style = MaterialTheme.typography.titleSmall)
+            Muted(Texts.explain(view, date, state, now))
+        }
+        if (day?.band != null || day?.marked == true) MarkButton(day.marked, day.band != null, onMark)
+        if (day != null) Facts(view, day)
+    }
+}
+
+@Composable
+private fun BandHeader(view: CalendarView, day: DayView, band: Int, value: Double) {
+    val scale = view.scale ?: return
+    val color = scale.definition.colors[band]
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Swatch(color, "${band + 1}", Modifier.size(64.dp))
+        Column {
+            Text(Texts.temperature(value), style = MaterialTheme.typography.headlineMedium)
+            Text("${Texts.aggregate(view.calendar.aggregate)}, fascia ${band + 1}: ${Texts.band(scale.definition, band)}")
+            val boundaries = scale.boundariesFor(day.date)
+            if (scale.definition.type == ScaleType.SEASONAL_PERCENTILE && boundaries != null) {
+                Muted("In questo giorno dell'anno: ${Texts.celsiusBand(boundaries, band)}")
+            }
+            Muted("Colore ${Palette.toHex(color)}")
+        }
+    }
+}
+
+@Composable
+private fun Facts(view: CalendarView, day: DayView) {
+    val statistics = day.statistics?.values
+    if (statistics != null) {
+        HorizontalDivider()
+        for (aggregate in Aggregate.entries) {
+            val chosen = if (aggregate == view.calendar.aggregate) " (in uso)" else ""
+            Fact(Texts.aggregate(aggregate) + chosen, Texts.temperature(statistics.value(aggregate)))
+        }
+        Fact("Minima e massima", "${Texts.temperature(statistics.min)}, ${Texts.temperature(statistics.max)}")
+        Fact("Primo e terzo quartile", "${Texts.temperature(statistics.q1)}, ${Texts.temperature(statistics.q3)}")
+        Fact("Ore utilizzate", "${statistics.validHours} di ${statistics.expectedHours}")
+    }
+    val acquisition = day.acquisition ?: return
+    if (acquisition.source != null) {
+        HorizontalDivider()
+        Fact("Fonte", acquisition.source.label)
+        if (acquisition.revision > 0) Fact("Versione del dato", "${acquisition.revision}")
+        acquisition.fetchedAt?.let { Fact("Acquisito", Texts.time(it)) }
+        day.superseded?.let {
+            Fact("Valore provvisorio sostituito", Texts.temperature(it.values.value(view.calendar.aggregate)))
+        }
+    }
+}
+
+@Composable
+private fun Fact(label: String, value: String) = Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(value, Modifier.weight(1f), textAlign = TextAlign.End)
+}

@@ -1,0 +1,174 @@
+package io.github.giuliorossetti.temperatureblanket
+
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.testing.WorkManagerTestInitHelper
+import io.github.giuliorossetti.temperatureblanket.core.Aggregate
+import io.github.giuliorossetti.temperatureblanket.core.DateRange
+import io.github.giuliorossetti.temperatureblanket.core.LocalDays
+import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
+import io.github.giuliorossetti.temperatureblanket.ui.BlanketApp
+import io.github.giuliorossetti.temperatureblanket.ui.BlanketTheme
+import io.github.giuliorossetti.temperatureblanket.ui.DayDetailContent
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Percorre le schermate con dati simulati e ne salva l'immagine in build/screenshots. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "it-rIT-w411dp-h1100dp-xhdpi")
+class ScreenshotTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val app = ApplicationProvider.getApplicationContext<BlanketApplication>()
+    private val clock = MutableClock(Instant.parse("2026-12-28T12:00:00Z"))
+    private val api = FakeWeather(clock)
+    private val db = inMemoryDatabase()
+    private lateinit var container: AppContainer
+
+    @Before
+    fun setUp() {
+        WorkManagerTestInitHelper.initializeTestWorkManager(app)
+        container = AppContainer(app, db, api, clock)
+        app.container = container
+        val climate: (Long) -> Double = { t ->
+            val day = t / 86_400.0
+            15 - 9 * cos(2 * PI * (day - 20) / 365.25) + 4 * sin(2 * PI * (day - 0.375)) +
+                3.5 * sin(day / 2.9) + 2.5 * sin(day / 7.3 + 1)
+        }
+        api.archiveTemperature = climate
+        api.forecastTemperature = { climate(it) + 0.3 }
+        val hole = LocalDays.expectedTimestamps(LocalDate.of(2026, 12, 25), ZoneId.of("Europe/Rome"))[3]
+        api.missingForecast = { it == hole }
+    }
+
+    @After
+    fun tearDown() = db.close()
+
+    private fun seed(definition: ScaleDefinition): Long = runBlocking {
+        val id = container.repository.create(
+            FakeWeather.PISA, DateRange(LocalDate.of(2026, 1, 1), LocalDate.of(2027, 3, 31)), Aggregate.IQR_MEAN, definition,
+        )
+        container.engine.sync(id)
+        container.repository.markSeen(id)
+        for (day in listOf(3, 8, 9, 21)) container.repository.setMarked(id, LocalDate.of(2026, 12, day), true)
+        id
+    }
+
+    private fun shoot(name: String) {
+        compose.waitForIdle()
+        val file = File("build/screenshots/$name.png").apply { parentFile!!.mkdirs() }
+        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun waitForText(text: String) = compose.waitUntil(10_000) {
+        compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun show(calendar: Long? = null) = compose.setContent {
+        BlanketTheme { BlanketApp(container, calendar, onRequestHandled = {}) }
+    }
+
+    @Test
+    fun `elenco e calendario`() {
+        seed(ScaleDefinition.absolutePreset)
+        show()
+        waitForText("Pisa")
+        shoot("1-elenco")
+        compose.onNodeWithText("Pisa").performClick()
+        waitForText("Dicembre 2026")
+        shoot("2-calendario-assoluto")
+        compose.onNodeWithContentDescription("Mese precedente").performClick()
+        waitForText("Novembre 2026")
+    }
+
+    @Test
+    fun `calendario percentile`() {
+        seed(ScaleDefinition.percentilePreset.copy(historyYears = 5))
+        show(1)
+        waitForText("Dicembre 2026")
+        shoot("3-calendario-percentile")
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun `calendario scuro`() {
+        seed(ScaleDefinition.absolutePreset)
+        show(1)
+        waitForText("Dicembre 2026")
+        shoot("4-calendario-scuro")
+    }
+
+    @Test
+    fun `dettaglio del giorno`() {
+        val id = seed(ScaleDefinition.percentilePreset.copy(historyYears = 5))
+        val view = runBlocking { container.repository.observe(id).first()!! }
+        compose.setContent {
+            BlanketTheme {
+                androidx.compose.material3.Surface { DayDetailContent(view, LocalDate.of(2026, 12, 21), clock.now) {} }
+            }
+        }
+        shoot("5-dettaglio")
+    }
+
+    @Test
+    fun `creazione di un calendario`() {
+        show()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Nuovo calendario")).fetchSemanticsNodes().isNotEmpty() }
+        shoot("0-vuoto")
+        compose.onNodeWithText("Nuovo calendario").performClick()
+        compose.onNode(hasText("Città") and hasSetTextAction()).performTextInput("Pisa")
+        compose.onNodeWithText("Cerca").performClick()
+        waitForText("Toscana, Italia")
+        compose.onNodeWithText("Toscana, Italia").performClick()
+        waitForText("Cambia località")
+        compose.onNodeWithText("Media IQR").performScrollTo().performClick()
+        compose.onNodeWithText("Percentili locali").performScrollTo().performClick()
+        shoot("6-creazione")
+    }
+
+    @Test
+    fun `scala proposta e anteprima`() {
+        val id = seed(ScaleDefinition.absolutePreset)
+        show(id)
+        waitForText("Dicembre 2026")
+        compose.onNodeWithContentDescription("Altre azioni").performClick()
+        compose.onNodeWithText("Modifica scala").performClick()
+        waitForText("Tipo di scala")
+        shoot("7-editor")
+        val wider = ScaleDefinition.absolutePreset.copy(boundaries = listOf(0.0, 4.0, 8.0, 12.0, 18.0, 24.0))
+        runBlocking { container.repository.proposeScale(id, wider) }
+        waitForText("Applica la scala")
+        shoot("8-anteprima")
+        compose.onNodeWithText("Applica la scala").performClick()
+        waitForText("Dicembre 2026")
+    }
+}
