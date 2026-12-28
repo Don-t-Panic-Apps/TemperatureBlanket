@@ -15,7 +15,7 @@ import io.github.giuliorossetti.temperatureblanket.AppContainer
  */
 @Composable
 fun BlanketApp(container: AppContainer, requestedCalendar: Long?, onRequestHandled: () -> Unit) {
-    var stack by rememberSaveable { mutableStateOf(arrayListOf("home")) }
+    var stack by rememberSaveable { mutableStateOf<List<String>>(arrayListOf("home")) }
     fun open(route: String) {
         stack = ArrayList(stack + route)
     }

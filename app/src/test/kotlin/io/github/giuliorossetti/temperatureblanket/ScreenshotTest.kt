@@ -3,8 +3,6 @@ package io.github.giuliorossetti.temperatureblanket
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
@@ -37,7 +35,7 @@ import kotlin.math.sin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -99,12 +97,13 @@ class ScreenshotTest {
     /** Nessun testo deve risultare tagliato, neppure sullo schermo stretto con caratteri grandi. */
     private fun assertNoTruncatedText(screen: String) {
         val nodes = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
-        for (node in nodes.fetchSemanticsNodes()) {
+        val cut = nodes.fetchSemanticsNodes().mapNotNull { node ->
             val layouts = mutableListOf<TextLayoutResult>()
             node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
-            val cut = layouts.any { it.hasVisualOverflow }
-            assertFalse("$screen: testo tagliato ${node.config.getOrNull(SemanticsProperties.Text)}", cut)
+            val layout = layouts.firstOrNull { it.hasVisualOverflow } ?: return@mapNotNull null
+            "${layout.layoutInput.text}: spazio ${layout.size}, testo ${layout.multiParagraph.width}x${layout.multiParagraph.height}"
         }
+        assertEquals("$screen: testi tagliati", emptyList<String>(), cut)
     }
 
     private fun waitForText(text: String) = compose.waitUntil(10_000) {
