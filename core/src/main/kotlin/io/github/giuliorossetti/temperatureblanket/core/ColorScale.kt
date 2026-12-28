@@ -8,7 +8,7 @@ enum class ScaleType { ABSOLUTE, SEASONAL_PERCENTILE }
  */
 object Bands {
     const val MIN_BANDS = 2
-    const val MAX_BANDS = 12
+    const val MAX_BANDS = 20
 
     /** I limiti possono coincidere (percentili di una distribuzione con valori ripetuti). */
     fun indexOf(value: Double, boundaries: List<Double>): Int = boundaries.count { value >= it }
@@ -46,8 +46,8 @@ data class ScaleDefinition(
 
         val absolutePreset = ScaleDefinition(
             ScaleType.ABSOLUTE,
-            listOf(0.0, 5.0, 10.0, 15.0, 20.0, 25.0),
-            Palette.coldToWarm(7),
+            listOf(0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0),
+            Palette.coldToWarm(9),
         )
         val percentilePreset = ScaleDefinition(
             ScaleType.SEASONAL_PERCENTILE,
@@ -62,11 +62,30 @@ data class ScaleDefinition(
     }
 }
 
-object Palette {
-    /** Divergente blu → crema → rosso (derivata da ColorBrewer RdYlBu), leggibile anche con daltonismo rosso-verde. */
-    private val anchors = intArrayOf(0x2F5DA8, 0x6FA3D4, 0xB5D9E8, 0xFBF0B9, 0xF9C46B, 0xEE7F4B, 0xBF2F35)
+/** Palette dal freddo al caldo: i colori intermedi sono interpolati per qualsiasi numero di fasce. */
+enum class ColorRamp(val label: String, private vararg val anchors: Int) {
+    /** Derivata da ColorBrewer RdYlBu, leggibile anche con daltonismo rosso-verde. */
+    COLD_WARM("Freddo–caldo", 0x2F5DA8, 0x6FA3D4, 0xB5D9E8, 0xFBF0B9, 0xF9C46B, 0xEE7F4B, 0xBF2F35),
+    RAINBOW("Arcobaleno", 0x5E4FA2, 0x3288BD, 0x66C2A5, 0xE6F598, 0xFEE08B, 0xF46D43, 0x9E0142),
+    VIRIDIS("Viridis", 0x440154, 0x3B528B, 0x21918C, 0x5EC962, 0xFDE725),
+    PASTEL("Pastello", 0xA9B8E8, 0xB9DDEB, 0xD3EBD0, 0xFBF3C7, 0xFAD5B0, 0xF4B0A8),
+    NATURAL("Lana naturale", 0x3B4A5A, 0x7C93A3, 0xC9CFC8, 0xE9DDC3, 0xD3A56F, 0xA5613A, 0x5E2B20),
+    BLUES("Blu", 0xE6F0FA, 0x9CC3E6, 0x4A86C5, 0x12355B),
+    ;
 
-    fun coldToWarm(count: Int): List<Int> {
+    fun colors(count: Int): List<Int> = Palette.interpolate(anchors, count)
+
+    companion object {
+        /** La palette da cui provengono esattamente questi colori, se nessuno è stato cambiato a mano. */
+        fun of(colors: List<Int>): ColorRamp? =
+            if (colors.isEmpty()) null else entries.find { it.colors(colors.size) == colors }
+    }
+}
+
+object Palette {
+    fun coldToWarm(count: Int): List<Int> = ColorRamp.COLD_WARM.colors(count)
+
+    internal fun interpolate(anchors: IntArray, count: Int): List<Int> {
         require(count >= 1)
         if (count == 1) return listOf(opaque(anchors[anchors.size / 2]))
         return List(count) { i ->
@@ -106,5 +125,71 @@ object Palette {
             return if (c <= 0.04045) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
         }
         return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+    }
+}
+
+/**
+ * Modifiche al numero di fasce. Una palette intatta si ridistribuisce sul nuovo numero; i colori
+ * scelti a mano restano alle loro fasce. Le operazioni non possibili restituiscono null.
+ */
+object BandEditor {
+    private const val STEP = 5.0
+
+    fun addBelow(scale: ScaleDefinition): ScaleDefinition? {
+        val first = scale.boundaries.first()
+        val boundary = if (scale.type == ScaleType.ABSOLUTE) first - stepOf(scale.boundaries.take(2)) else first / 2
+        return resized(scale, listOf(boundary) + scale.boundaries, listOf(scale.colors.first()) + scale.colors)
+    }
+
+    fun addAbove(scale: ScaleDefinition): ScaleDefinition? {
+        val last = scale.boundaries.last()
+        val boundary =
+            if (scale.type == ScaleType.ABSOLUTE) last + stepOf(scale.boundaries.takeLast(2)) else (last + 100) / 2
+        return resized(scale, scale.boundaries + boundary, scale.colors + scale.colors.last())
+    }
+
+    /** Divide a metà; le fasce estreme, che sono aperte, si dividono aggiungendo un limite all'esterno. */
+    fun split(scale: ScaleDefinition, index: Int): ScaleDefinition? = when (index) {
+        0 -> addBelow(scale)
+        scale.boundaries.size -> addAbove(scale)
+        else -> {
+            val middle = (scale.boundaries[index - 1] + scale.boundaries[index]) / 2
+            resized(
+                scale,
+                scale.boundaries.take(index) + middle + scale.boundaries.drop(index),
+                scale.colors.take(index + 1) + scale.colors.drop(index),
+            )
+        }
+    }
+
+    /** I valori della fascia tolta passano a quella precedente o, per la prima, a quella seguente. */
+    fun remove(scale: ScaleDefinition, index: Int): ScaleDefinition? {
+        val boundary = (index - 1).coerceAtLeast(0)
+        return resized(
+            scale,
+            scale.boundaries.filterIndexed { i, _ -> i != boundary },
+            scale.colors.filterIndexed { i, _ -> i != index },
+        )
+    }
+
+    /** Fasce tutte della stessa ampiezza fra due temperature, più le due estreme aperte. */
+    fun uniform(scale: ScaleDefinition, from: Double, to: Double, width: Double): ScaleDefinition? {
+        if (!from.isFinite() || !to.isFinite() || !width.isFinite() || width <= 0 || to <= from) return null
+        // Tolleranza per ampiezze come 0,1, non rappresentabili esattamente.
+        val steps = Math.floor((to - from) / width + 1e-9)
+        if (steps + 2 > Bands.MAX_BANDS) return null
+        val boundaries = List(steps.toInt() + 1) { from + it * width }
+        val ramp = ColorRamp.of(scale.colors) ?: ColorRamp.COLD_WARM
+        return scale.copy(boundaries = boundaries, colors = ramp.colors(boundaries.size + 1))
+    }
+
+    private fun stepOf(pair: List<Double>) = if (pair.size == 2) pair[1] - pair[0] else STEP
+
+    private fun resized(scale: ScaleDefinition, boundaries: List<Double>, colors: List<Int>): ScaleDefinition? {
+        if (colors.size !in Bands.MIN_BANDS..Bands.MAX_BANDS) return null
+        return scale.copy(
+            boundaries = boundaries,
+            colors = ColorRamp.of(scale.colors)?.colors(colors.size) ?: colors,
+        )
     }
 }
