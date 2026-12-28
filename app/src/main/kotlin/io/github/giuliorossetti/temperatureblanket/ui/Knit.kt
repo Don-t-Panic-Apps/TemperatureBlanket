@@ -73,6 +73,15 @@ fun Modifier.knitted(stitch: Dp, strength: Float = 1f): Modifier = drawWithCache
     onDrawBehind { clipRect { pattern.draw(this, strength) } }
 }
 
+/** Come [knitted], ma sopra il contenuto: per trame stese su più strisce di colore. */
+fun Modifier.drawKnitOver(): Modifier = drawWithCache {
+    val pattern = KnitPattern(size, 14.dp.toPx(), 12.dp.toPx())
+    onDrawWithContent {
+        drawContent()
+        clipRect { pattern.draw(this, 0.6f) }
+    }
+}
+
 private class Stripe(val from: Int, val count: Int, val color: Color)
 
 /** Unisce i giorni consecutivi dello stesso colore: meno rettangoli e nessuna fessura fra loro. */

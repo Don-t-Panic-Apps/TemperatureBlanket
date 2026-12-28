@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -85,6 +86,7 @@ fun ColumnScope.YarnTab(
     progress: SyncProgress?,
     onForm: (BlanketForm) -> Unit,
     onNeedHistory: () -> Unit,
+    onShades: () -> Unit,
 ) {
     val missing = (yarn?.missingDays ?: 0) > 0
     LaunchedEffect(missing) { if (missing) onNeedHistory() }
@@ -103,6 +105,17 @@ fun ColumnScope.YarnTab(
     }
 
     Section("Quanti gomitoli") { Basket(view, yarn, missing, progress, onNeedHistory) }
+
+    Section("Tinte in commercio") {
+        val line = view.shades.values.firstOrNull()
+        if (line == null) {
+            Text("Trova i filati con le tinte più vicine ai tuoi colori, e dove comprarli.")
+            Button(onShades, Modifier.fillMaxWidth()) { Text("Cerca le tinte") }
+        } else {
+            Text("Hai scelto ${line.lineName}.")
+            OutlinedButton(onShades, Modifier.fillMaxWidth()) { Text("Vedi tinte e negozi") }
+        }
+    }
 
     Section("Filato e punto") {
         Choices(YarnWeight.entries, form.weight, YarnWeight::label) { onForm(form.withYarn(it, form.technique, days)) }
@@ -224,6 +237,7 @@ private fun BandRow(band: BandYarn, view: CalendarView) {
                 style = MaterialTheme.typography.titleMedium,
             )
             Text(Texts.band(definition, band.band))
+            view.shades[color]?.let { Text(it.shade, style = MaterialTheme.typography.titleSmall) }
             Muted(
                 if (band.balls > 0) "Circa ${band.expectedDays.roundToInt()} giorni e ${band.expectedMetres.roundToInt()} m, ${Palette.toHex(color)}"
                 else "Compare solo in qualche anno, ${Palette.toHex(color)}",
@@ -236,10 +250,13 @@ fun shoppingList(view: CalendarView, yarn: YarnEstimate): String = buildString {
     val spec = view.blanket
     val definition = view.scale?.definition ?: return@buildString
     appendLine("Coperta ${view.calendar.name}, ${spec.widthCm} × ${spec.lengthCm(view.calendar.period.days).roundToInt()} cm")
+    view.shades.values.firstOrNull()?.let { appendLine("${it.lineName}: ${it.url}") }
     appendLine("Filato ${spec.weight.label.lowercase()}, ${spec.technique.label.lowercase()}, gomitoli da ${spec.ballMetres} m")
     appendLine()
     yarn.bands.filter { it.balls > 0 }.forEach {
-        appendLine("${it.balls} × colore ${it.band + 1} ${Palette.toHex(definition.colors[it.band])} (${Texts.band(definition, it.band)})")
+        val color = definition.colors[it.band]
+        val shade = view.shades[color]?.let { chosen -> "${chosen.shade}, " }.orEmpty()
+        appendLine("${it.balls} × ${shade}colore ${it.band + 1} ${Palette.toHex(color)} (${Texts.band(definition, it.band)})")
     }
     append("Totale: ${Texts.balls(yarn.balls)}, margine del ${(YarnEstimator.MARGIN * 100).roundToInt()}% compreso")
     if (yarn.missingDays > 0) append(". Mancano ${yarn.missingDays} giorni non stimati")

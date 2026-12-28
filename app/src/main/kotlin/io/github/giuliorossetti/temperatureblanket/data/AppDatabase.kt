@@ -36,8 +36,9 @@ class Converters {
         DayStatisticsEntity::class,
         DayMarkEntity::class,
         BlanketEntity::class,
+        YarnShadeEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -58,7 +59,17 @@ abstract class AppDatabase : RoomDatabase() {
             )
         }
 
+        /** Aggiunge le tinte dei filati in commercio. */
+        private val addShades = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `yarn_shade` (`calendarId` INTEGER NOT NULL, `color` INTEGER NOT NULL, " +
+                    "`brand` TEXT NOT NULL, `line` TEXT NOT NULL, `shade` TEXT NOT NULL, `shadeColor` INTEGER NOT NULL, " +
+                    "`url` TEXT NOT NULL, PRIMARY KEY(`calendarId`, `color`), " +
+                    "FOREIGN KEY(`calendarId`) REFERENCES `calendar`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            )
+        }
+
         fun open(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, NAME).addMigrations(addBlanket).build()
+            Room.databaseBuilder(context, AppDatabase::class.java, NAME).addMigrations(addBlanket, addShades).build()
     }
 }

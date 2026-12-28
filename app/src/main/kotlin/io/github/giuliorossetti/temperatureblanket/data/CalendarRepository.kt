@@ -7,9 +7,11 @@ import io.github.giuliorossetti.temperatureblanket.core.Bands
 import io.github.giuliorossetti.temperatureblanket.core.BlanketSizes
 import io.github.giuliorossetti.temperatureblanket.core.BlanketSpec
 import io.github.giuliorossetti.temperatureblanket.core.DateRange
+import io.github.giuliorossetti.temperatureblanket.core.LineMatch
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
 import io.github.giuliorossetti.temperatureblanket.core.ScaleType
 import io.github.giuliorossetti.temperatureblanket.core.SeasonalPercentiles
+import io.github.giuliorossetti.temperatureblanket.core.ShadeMatch
 import io.github.giuliorossetti.temperatureblanket.core.YarnEstimate
 import io.github.giuliorossetti.temperatureblanket.core.YarnEstimator
 import java.time.Clock
@@ -59,6 +61,8 @@ data class CalendarView(
     val candidate: ResolvedScale?,
     val days: Map<LocalDate, DayView>,
     val blanket: BlanketSpec,
+    /** Tinte scelte, per colore della scala. */
+    val shades: Map<Int, YarnShadeEntity>,
 ) {
     /** Righe con un colore, in ordine di lavorazione. */
     val rows: List<DayView> = days.values.filter { it.band != null }.sortedBy { it.date }
@@ -108,12 +112,15 @@ class CalendarRepository(private val db: AppDatabase, private val clock: Clock =
             resolve(scales.find { it.id == calendar.candidateScaleId }, calendar.aggregate),
             weather.observeDays(calendarId),
             weather.observeStatistics(calendarId),
-            combine(weather.observeMarks(calendarId), calendars.observeBlanket(calendarId), ::Pair),
-        ) { active, candidate, days, statistics, (marks, blanket) ->
+            combine(
+                weather.observeMarks(calendarId), calendars.observeBlanket(calendarId), calendars.observeShades(calendarId), ::Triple,
+            ),
+        ) { active, candidate, days, statistics, (marks, blanket, shades) ->
             CalendarView(
                 calendar, row.location, active, candidate,
                 buildDays(calendar.aggregate, active, days, statistics, marks),
                 blanket?.toSpec() ?: BlanketSizes.default(calendar.period.days),
+                shades.associateBy { it.color },
             )
         }
     }
@@ -248,6 +255,17 @@ class CalendarRepository(private val db: AppDatabase, private val clock: Clock =
         spec.problem()?.let { throw IllegalArgumentException(it) }
         calendars.upsertBlanket(BlanketEntity(calendarId, spec))
     }
+
+    /** Sostituisce tutte le tinte: una coperta si lavora con una sola linea di filato. */
+    suspend fun setLine(calendarId: Long, colors: List<Int>, match: LineMatch) = db.withTransaction {
+        calendars.deleteShades(calendarId)
+        calendars.upsertShades(colors.zip(match.shades) { color, shade -> YarnShadeEntity(calendarId, color, shade) })
+    }
+
+    suspend fun setShade(calendarId: Long, color: Int, match: ShadeMatch) =
+        calendars.upsertShades(listOf(YarnShadeEntity(calendarId, color, match)))
+
+    suspend fun clearShades(calendarId: Long) = calendars.deleteShades(calendarId)
 
     /** Stima del filato, aggiornata a ogni nuovo colore, misura o anno di storico. */
     @OptIn(ExperimentalCoroutinesApi::class)

@@ -165,6 +165,7 @@ private fun InfoDialog(onDismiss: () -> Unit) {
                         "Né la Commissione europea né ECMWF sono responsabili dell'uso di queste informazioni.",
                 )
                 Text("Ricerca delle località basata su GeoNames.")
+                Text("Tinte dei filati: temperature-blanket.com, licenza CC BY 4.0, selezionate e riordinate. Nomi e marchi sono dei rispettivi produttori.")
             }
         },
     )

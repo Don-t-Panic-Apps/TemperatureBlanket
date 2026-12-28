@@ -27,6 +27,7 @@ import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
 import io.github.giuliorossetti.temperatureblanket.ui.BlanketApp
 import io.github.giuliorossetti.temperatureblanket.ui.BlanketTheme
 import io.github.giuliorossetti.temperatureblanket.ui.DayDetailContent
+import io.github.giuliorossetti.temperatureblanket.ui.shoppingList
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -38,6 +39,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -166,6 +168,23 @@ class ScreenshotTest {
         waitForText("Quanto la vuoi grande?")
         waitForText("Condividi la lista")
         shoot("10-gomitoli")
+        compose.onNodeWithText("Cerca le tinte").performScrollTo().performClick()
+        waitForText("Scegli un filato")
+        compose.onNode(hasText("Marca o nome") and hasSetTextAction()).performTextInput("mega ball")
+        waitForText("Usa We Love Yarn Mega Ball")
+        shoot("11-tinte")
+        compose.onNodeWithText("Usa We Love Yarn Mega Ball").performClick()
+        waitForText("Confronta i negozi")
+        shoot("12-tinte-scelte")
+        runBlocking {
+            val view = container.repository.observe(id).first()!!
+            assertEquals(1200, view.blanket.ballMetres)
+            assertEquals(view.shades.size, view.shades.values.map { it.shade }.toSet().size)
+            val list = shoppingList(view, container.repository.observeYarn(id).first()!!)
+            assertTrue(list, list.contains("We Love Yarn Mega Ball: https://") && list.contains(view.shades.values.first().shade))
+        }
+        compose.onNodeWithContentDescription("Indietro").performClick()
+        waitForText("Vedi tinte e negozi")
         compose.onNodeWithText("Matrimoniale").performScrollTo().performClick()
         compose.waitUntil(10_000) {
             runBlocking { container.repository.observe(id).first()!!.blanket.widthCm == 220 }

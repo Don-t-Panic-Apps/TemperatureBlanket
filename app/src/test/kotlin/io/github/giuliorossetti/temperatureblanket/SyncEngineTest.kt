@@ -332,9 +332,10 @@ class SyncEngineTest {
             FakeWeather.PISA, DateRange(d("2026-12-01"), d("2026-12-31")), Aggregate.MEAN, ScaleDefinition.absolutePreset,
         )
         first.close()
-        // La versione 1 è identica, senza la tabella delle misure.
+        // La versione 1 è identica, senza le tabelle di misure e tinte.
         context.openOrCreateDatabase(AppDatabase.NAME, 0, null).use {
             it.execSQL("DROP TABLE blanket")
+            it.execSQL("DROP TABLE yarn_shade")
             it.version = 1
         }
         val upgraded = AppDatabase.open(context)

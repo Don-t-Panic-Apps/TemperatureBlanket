@@ -10,6 +10,7 @@ App Android nativa per chi lavora a maglia o all'uncinetto una coperta delle tem
 
 - **Anteprima della coperta** fino all'ultimo giorno colorato, con la prossima riga da lavorare e il codice del colore da copiare. "Immagina il resto" completa i giorni futuri con i colori dell'anno scorso.
 - **Stima dei gomitoli** per colore, partendo da misure proposte e dagli anni passati nella stessa località. La lista si può condividere.
+- **Tinte in commercio**: confronta i colori della coperta con oltre 5.000 tinte di 91 filati, sceglie le più vicine in una sola linea e apre pagina del produttore, rivenditori e ricerca fra i negozi.
 - **Località** da ricerca, da posizione approssimativa letta una sola volta, o da coordinate. Non serve mai la posizione in background.
 - **Tre aggregati** delle temperature orarie: media, mediana e media IQR. Cambiarli ricolora il calendario senza riscaricare nulla.
 - **Due scale** a fasce discrete: soglie assolute in °C, oppure percentili dello storico locale nella stessa stagione. Si sceglie il numero di fasce (da 2 a 20), le soglie, una delle sei palette o i singoli colori, sia alla creazione sia dopo, con anteprima dei giorni che cambierebbero.
@@ -88,6 +89,12 @@ La larghezza è libera; la lunghezza dipende da giorni, righe al giorno e altezz
 
 Lo storico si scarica la prima volta che serve e resta salvato. Bordi, frange e rifiniture non sono compresi.
 
+## Dal codice colore alla tinta
+
+`app/src/main/assets/filati.tsv` contiene le cartelle colori, quindi il confronto funziona anche senza rete e senza chiavi. La distanza fra colori è CIEDE2000, che segue la percezione dell'occhio. Per ogni linea dello spessore scelto si assegna a ciascun colore una tinta diversa; le linee sono ordinate per scarto quadratico medio. Scegliere una linea imposta anche i metri per gomitolo.
+
+Le tinte vengono da [temperature-blanket.com](https://temperature-blanket.com), licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), selezionate e convertite da `tools/genera_filati.py`. Per aggiornarle basta rilanciare lo script. Sono colori ricavati dalle foto dei prodotti: vanno sempre verificati sulla cartella del produttore. I collegamenti ai negozi non sono affiliati e disponibilità e prezzi non vengono controllati.
+
 ## Politica di aggiornamento
 
 | Età del giorno | Fonte | Risultato |
@@ -119,6 +126,7 @@ Lo storico si scarica la prima volta che serve e resta salvato. Bordi, frange e 
 
 - Dati meteo di [Open-Meteo.com](https://open-meteo.com/), licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). L'accesso gratuito è per [uso non commerciale](https://open-meteo.com/en/terms) entro 10.000 chiamate al giorno: per un uso commerciale serve un piano a pagamento.
 - ERA5 ed ERA5-Land: Copernicus Climate Change Service (C3S) ed ECMWF. Contiene informazioni modificate del Copernicus Climate Change Service; né la Commissione europea né ECMWF sono responsabili dell'uso che ne viene fatto.
+- Tinte dei filati: temperature-blanket.com, CC BY 4.0. Nomi e marchi appartengono ai produttori.
 - Caratteri Grandstander e Nunito, licenza SIL OFL 1.1, testi in [`docs/licenze`](docs/licenze).
 - Ricerca delle località basata su [GeoNames](https://www.geonames.org/).
 

@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import io.github.giuliorossetti.temperatureblanket.api.OpenMeteoClient
 import io.github.giuliorossetti.temperatureblanket.api.WeatherApi
+import io.github.giuliorossetti.temperatureblanket.core.YarnCatalog
 import io.github.giuliorossetti.temperatureblanket.data.AppDatabase
 import io.github.giuliorossetti.temperatureblanket.data.CalendarRepository
 import io.github.giuliorossetti.temperatureblanket.location.DeviceLocation
@@ -11,10 +12,12 @@ import io.github.giuliorossetti.temperatureblanket.sync.Notifier
 import io.github.giuliorossetti.temperatureblanket.sync.SyncEngine
 import io.github.giuliorossetti.temperatureblanket.sync.SyncScheduler
 import java.time.Clock
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Dipendenze dell'app, costruite a mano: sono poche e non giustificano un framework. */
 class AppContainer(
-    context: Context,
+    private val context: Context,
     val database: AppDatabase = AppDatabase.open(context),
     val api: WeatherApi = OpenMeteoClient(),
     val clock: Clock = Clock.systemUTC(),
@@ -24,6 +27,10 @@ class AppContainer(
     val scheduler = SyncScheduler(context)
     val notifier = Notifier(context, repository)
     val deviceLocation = DeviceLocation(context)
+    private val catalog by lazy { context.assets.open("filati.tsv").bufferedReader().useLines(YarnCatalog::parse) }
+
+    /** Cartelle colori dei filati in commercio, lette la prima volta che servono. */
+    suspend fun yarnCatalog(): YarnCatalog = withContext(Dispatchers.Default) { catalog }
 }
 
 class BlanketApplication : Application() {

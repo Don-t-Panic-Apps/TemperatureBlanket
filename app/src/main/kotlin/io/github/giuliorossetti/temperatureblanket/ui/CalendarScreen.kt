@@ -70,10 +70,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.giuliorossetti.temperatureblanket.AppContainer
 import io.github.giuliorossetti.temperatureblanket.R
 import io.github.giuliorossetti.temperatureblanket.core.Aggregate
+import io.github.giuliorossetti.temperatureblanket.core.LineMatch
 import io.github.giuliorossetti.temperatureblanket.core.ScaleType
+import io.github.giuliorossetti.temperatureblanket.core.ShadeMatch
+import io.github.giuliorossetti.temperatureblanket.core.YarnEstimate
+import io.github.giuliorossetti.temperatureblanket.core.YarnWeight
 import io.github.giuliorossetti.temperatureblanket.data.CalendarView
 import io.github.giuliorossetti.temperatureblanket.data.Monitoring
 import io.github.giuliorossetti.temperatureblanket.data.ResolvedScale
+import io.github.giuliorossetti.temperatureblanket.data.YarnShadeEntity
 import io.github.giuliorossetti.temperatureblanket.sync.SyncProgress
 import io.github.giuliorossetti.temperatureblanket.sync.SyncState
 import java.time.Instant
@@ -81,11 +86,20 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class CalendarViewModel(private val container: AppContainer, private val id: Long) : ViewModel() {
     private val repository = container.repository
     private val sharing = SharingStarted.WhileSubscribed(5_000)
@@ -100,7 +114,47 @@ class CalendarViewModel(private val container: AppContainer, private val id: Lon
     /** Misure in modifica; si salvano appena sono valide. */
     var form by mutableStateOf<BlanketForm?>(null)
 
+    /** Filati dello spessore scelto, dal più vicino ai colori della coperta. */
+    val lines: StateFlow<List<LineMatch>?> = combine(repository.observe(id), yarn) { view, yarn -> request(view, yarn) }
+        .distinctUntilChanged()
+        .mapLatest { (weight, colors) -> container.yarnCatalog().linesFor(colors, weight) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, sharing, null)
+
+    private fun request(view: CalendarView?, yarn: YarnEstimate?): Pair<YarnWeight, List<Int>> {
+        val colors = view?.scale?.definition?.colors.orEmpty()
+        // Con una stima completa si ignorano i colori che non servono mai: più filati restano adatti.
+        val needed = yarn?.takeIf { it.missingDays == 0 }?.bands?.filter { it.expectedDays > 0 }?.mapNotNull { colors.getOrNull(it.band) }
+        return (view?.blanket?.weight ?: YarnWeight.ARAN) to (needed ?: colors).distinct()
+    }
+
+    fun useLine(match: LineMatch) {
+        viewModelScope.launch {
+            val colors = request(view.value, yarn.value).second
+            // La coperta può essere cambiata mentre si sceglieva.
+            if (colors.size != match.shades.size) return@launch
+            repository.setLine(id, colors, match)
+            form?.let { updateForm(it.copy(ballMetres = match.line.ballMetres.toString())) }
+        }
+    }
+
+    suspend fun alternatives(shade: YarnShadeEntity): List<ShadeMatch> {
+        val catalog = container.yarnCatalog()
+        val line = catalog.lines.find { it.brand == shade.brand && it.name == shade.line } ?: return emptyList()
+        return withContext(Dispatchers.Default) { catalog.closest(shade.color, line) }
+    }
+
+    fun setShade(color: Int, match: ShadeMatch) {
+        viewModelScope.launch { repository.setShade(id, color, match) }
+    }
+
+    fun clearShades() {
+        viewModelScope.launch { repository.clearShades(id) }
+    }
+
     fun updateForm(changed: BlanketForm) {
+        // Le tinte appartengono a un filato di un certo spessore: cambiandolo non valgono più.
+        if (form != null && form?.weight != changed.weight) clearShades()
         form = changed
         val spec = changed.toSpec()
         if (spec.problem() == null) viewModelScope.launch { repository.setBlanket(id, spec) }
@@ -156,7 +210,7 @@ private enum class Tab(val label: String, @DrawableRes val icon: Int) {
 }
 
 @Composable
-fun CalendarScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit, onEditScale: () -> Unit) {
+fun CalendarScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit, onEditScale: () -> Unit, onShades: () -> Unit) {
     val model = viewModel(key = "calendar-$calendarId") { CalendarViewModel(container, calendarId) }
     val current by model.view.collectAsStateWithLifecycle()
     val sync by model.sync.collectAsStateWithLifecycle()
@@ -213,7 +267,7 @@ fun CalendarScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit
                         Section("Come si legge") { Symbols() }
                     }
                     Tab.YARN -> model.form?.let {
-                        YarnTab(view, it, yarn, progress, model::updateForm, model::prepareEstimate)
+                        YarnTab(view, it, yarn, progress, model::updateForm, model::prepareEstimate, onShades)
                     }
                 }
             }

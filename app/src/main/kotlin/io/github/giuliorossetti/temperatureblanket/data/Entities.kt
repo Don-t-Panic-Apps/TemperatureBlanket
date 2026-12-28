@@ -13,6 +13,7 @@ import io.github.giuliorossetti.temperatureblanket.core.DayProgress
 import io.github.giuliorossetti.temperatureblanket.core.DayStatistics
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
 import io.github.giuliorossetti.temperatureblanket.core.ScaleType
+import io.github.giuliorossetti.temperatureblanket.core.ShadeMatch
 import io.github.giuliorossetti.temperatureblanket.core.Technique
 import io.github.giuliorossetti.temperatureblanket.core.YarnWeight
 import java.time.Instant
@@ -206,4 +207,29 @@ data class BlanketEntity(
     )
 
     fun toSpec() = BlanketSpec(widthCm, rowsPerDay, weight, technique, ballMetres, sampleRowMetres)
+}
+
+/**
+ * Tinta reale scelta per un colore della scala. La chiave è il colore, non la fascia: spostando le
+ * soglie le tinte restano, cambiando un colore va scelta di nuovo.
+ */
+@Entity(
+    tableName = "yarn_shade",
+    primaryKeys = ["calendarId", "color"],
+    foreignKeys = [ForeignKey(CalendarEntity::class, ["id"], ["calendarId"], onDelete = ForeignKey.CASCADE)],
+)
+data class YarnShadeEntity(
+    val calendarId: Long,
+    val color: Int,
+    val brand: String,
+    val line: String,
+    val shade: String,
+    val shadeColor: Int,
+    val url: String,
+) {
+    constructor(calendarId: Long, color: Int, match: ShadeMatch) : this(
+        calendarId, color, match.line.brand, match.line.name, match.shade.name, match.shade.color, match.line.url,
+    )
+
+    val lineName: String get() = "$brand $line"
 }

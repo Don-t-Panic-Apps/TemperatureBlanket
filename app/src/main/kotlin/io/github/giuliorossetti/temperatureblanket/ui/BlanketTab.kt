@@ -118,6 +118,7 @@ private fun NextRow(view: CalendarView, day: DayView, onMark: (LocalDate, Boolea
                 Text(Texts.longDate(day.date), style = MaterialTheme.typography.titleMedium)
                 val rows = view.blanket.rowsPerDay
                 Text("${if (rows == 1) "1 riga" else "$rows righe"} con il colore ${band + 1}, ${Texts.temperature(day.value ?: 0.0)}")
+                view.shades[color]?.let { Text("${it.lineName}, ${it.shade}", style = MaterialTheme.typography.titleSmall) }
                 HexCode(color)
             }
         }

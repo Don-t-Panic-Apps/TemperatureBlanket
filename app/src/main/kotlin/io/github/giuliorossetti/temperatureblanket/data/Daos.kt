@@ -85,6 +85,14 @@ interface CalendarDao {
     @Query("DELETE FROM scale WHERE id = :id")
     suspend fun deleteScale(id: Long)
 
+    @Upsert suspend fun upsertShades(shades: List<YarnShadeEntity>)
+
+    @Query("DELETE FROM yarn_shade WHERE calendarId = :calendarId")
+    suspend fun deleteShades(calendarId: Long)
+
+    @Query("SELECT * FROM yarn_shade WHERE calendarId = :calendarId")
+    fun observeShades(calendarId: Long): Flow<List<YarnShadeEntity>>
+
     @Upsert suspend fun upsertBlanket(blanket: BlanketEntity)
 
     @Query("SELECT * FROM blanket WHERE calendarId = :calendarId")
