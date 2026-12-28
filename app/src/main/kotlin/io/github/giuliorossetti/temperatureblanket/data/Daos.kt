@@ -85,6 +85,11 @@ interface CalendarDao {
     @Query("DELETE FROM scale WHERE id = :id")
     suspend fun deleteScale(id: Long)
 
+    @Upsert suspend fun upsertBlanket(blanket: BlanketEntity)
+
+    @Query("SELECT * FROM blanket WHERE calendarId = :calendarId")
+    fun observeBlanket(calendarId: Long): Flow<BlanketEntity?>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertThresholds(rows: List<ScaleThresholdEntity>)
 
@@ -106,6 +111,9 @@ interface WeatherDao {
 
     @Query("SELECT * FROM history_day WHERE locationId = :locationId AND source = :source AND date BETWEEN :from AND :to")
     suspend fun history(locationId: Long, source: DataSource, from: LocalDate, to: LocalDate): List<HistoryDayEntity>
+
+    @Query("SELECT * FROM history_day WHERE locationId = :locationId AND source = :source AND complete = 1")
+    fun observeHistory(locationId: Long, source: DataSource): Flow<List<HistoryDayEntity>>
 
     @Query("SELECT * FROM day_acquisition WHERE calendarId = :calendarId")
     suspend fun days(calendarId: Long): List<DayAcquisitionEntity>
@@ -139,6 +147,12 @@ interface WeatherDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertMark(mark: DayMarkEntity)
+
+    @Query(
+        "INSERT OR IGNORE INTO day_mark (calendarId, date, markedAt) SELECT calendarId, date, :at FROM day_acquisition " +
+            "WHERE calendarId = :calendarId AND date <= :date AND coloredAt IS NOT NULL",
+    )
+    suspend fun markThrough(calendarId: Long, date: LocalDate, at: Instant)
 
     @Query("DELETE FROM day_mark WHERE calendarId = :calendarId AND date = :date")
     suspend fun deleteMark(calendarId: Long, date: LocalDate)

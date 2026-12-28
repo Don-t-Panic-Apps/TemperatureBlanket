@@ -54,8 +54,19 @@ class SyncScheduler(private val context: Context) {
         workManager.enqueueUniqueWork(CATCH_UP, ExistingWorkPolicy.KEEP, request)
     }
 
+    /** Storico per la stima dei gomitoli: parte solo quando serve e si conserva per le volte successive. */
+    fun prepareEstimate(calendarId: Long) {
+        val request = OneTimeWorkRequestBuilder<SyncWorker>()
+            .setInputData(workDataOf(SyncWorker.CALENDAR_ID to calendarId, SyncWorker.ESTIMATE to true))
+            .setConstraints(online)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_MINUTES, TimeUnit.MINUTES)
+            .build()
+        workManager.enqueueUniqueWork(estimate(calendarId), ExistingWorkPolicy.KEEP, request)
+    }
+
     fun cancel(calendarId: Long) {
         workManager.cancelUniqueWork(oneTime(calendarId))
+        workManager.cancelUniqueWork(estimate(calendarId))
     }
 
     fun observe(calendarId: Long): Flow<SyncState> =
@@ -67,6 +78,7 @@ class SyncScheduler(private val context: Context) {
             }
         }
 
+    private fun estimate(calendarId: Long) = "estimate-$calendarId"
     private fun oneTime(calendarId: Long) = "sync-$calendarId"
 
     companion object {
@@ -82,6 +94,10 @@ class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
     override suspend fun doWork(): Result {
         val container = (applicationContext as BlanketApplication).container
         val requested = inputData.getLong(CALENDAR_ID, ALL)
+        if (inputData.getBoolean(ESTIMATE, false)) {
+            val again = container.engine.prepareEstimate(requested)
+            return if (!again) Result.success() else if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.failure()
+        }
         val ids = if (requested == ALL) container.database.calendars().activeIds() else listOf(requested)
         var retry = false
         for (id in ids) {
@@ -102,6 +118,7 @@ class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
     companion object {
         const val CALENDAR_ID = "calendarId"
         const val FORCE = "force"
+        const val ESTIMATE = "estimate"
         private const val ALL = -1L
         private const val MAX_ATTEMPTS = 6
     }

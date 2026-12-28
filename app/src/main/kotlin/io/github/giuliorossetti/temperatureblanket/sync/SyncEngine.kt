@@ -12,6 +12,7 @@ import io.github.giuliorossetti.temperatureblanket.core.SeasonalPercentiles
 import io.github.giuliorossetti.temperatureblanket.core.UpdatePolicy
 import io.github.giuliorossetti.temperatureblanket.data.AppDatabase
 import io.github.giuliorossetti.temperatureblanket.data.CalendarEntity
+import io.github.giuliorossetti.temperatureblanket.data.CalendarRepository
 import io.github.giuliorossetti.temperatureblanket.data.DataSource
 import io.github.giuliorossetti.temperatureblanket.data.DayAcquisitionEntity
 import io.github.giuliorossetti.temperatureblanket.data.DayStatisticsEntity
@@ -75,6 +76,16 @@ class SyncEngine(
         }
     }
 
+    /** Scarica gli anni passati che servono a stimare i giorni futuri. Restituisce vero se conviene riprovare. */
+    suspend fun prepareEstimate(calendarId: Long): Boolean = mutex.withLock {
+        val calendar = calendars.calendar(calendarId) ?: return false
+        try {
+            Run(calendar, force = false).history()
+        } finally {
+            _progress.value = null
+        }
+    }
+
     private inner class Run(private val calendar: CalendarEntity, private val force: Boolean) {
         private val now: Instant = clock.instant()
         private var problem: String? = null
@@ -96,6 +107,12 @@ class SyncEngine(
             val colored = claimNewlyColored(current)
             completeIfFinished(current)
             return SyncResult(colored, retry, problem)
+        }
+
+        suspend fun history(): Boolean {
+            val range = SeasonalPercentiles.historyRange(CalendarRepository.ESTIMATE_YEARS, location().zone, now)
+            guarded { downloadHistory(range, "Sfoglio gli anni passati") }
+            return retry
         }
 
         private suspend fun <T> guarded(block: suspend () -> T): T? = try {
@@ -269,11 +286,16 @@ class SyncEngine(
 
         private suspend fun calibrate(scale: ScaleEntity) {
             val range = DateRange(requireNotNull(scale.historyStart), requireNotNull(scale.historyEnd))
+            freezeThresholds(scale, downloadHistory(range, "Costruisco la scala dallo storico locale"), range)
+        }
+
+        /** Completa lo storico giornaliero con una sola fonte per tutti gli anni. */
+        private suspend fun downloadHistory(range: DateRange, label: String): LocationEntity {
             var location = location()
             val years = (range.start.year..range.end.year).toList()
             var index = 0
             while (index < years.size) {
-                report("Costruisco la scala dallo storico locale", index, years.size)
+                report(label, index, years.size)
                 val year = DateRange(LocalDate.of(years[index], 1, 1), LocalDate.of(years[index], 12, 31))
                 val source = location.archiveSource
                 val saved = weather.history(location.id, source, year.start, year.end)
@@ -295,7 +317,7 @@ class SyncEngine(
                 }
                 index++
             }
-            freezeThresholds(scale, location, range)
+            return location
         }
 
         private fun historyDay(location: LocationEntity, source: DataSource, date: LocalDate, samples: Map<Long, Double>) =

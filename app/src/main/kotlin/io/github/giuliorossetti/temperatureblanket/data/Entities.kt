@@ -7,11 +7,14 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import io.github.giuliorossetti.temperatureblanket.core.AcquisitionStatus
 import io.github.giuliorossetti.temperatureblanket.core.Aggregate
+import io.github.giuliorossetti.temperatureblanket.core.BlanketSpec
 import io.github.giuliorossetti.temperatureblanket.core.DateRange
 import io.github.giuliorossetti.temperatureblanket.core.DayProgress
 import io.github.giuliorossetti.temperatureblanket.core.DayStatistics
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
 import io.github.giuliorossetti.temperatureblanket.core.ScaleType
+import io.github.giuliorossetti.temperatureblanket.core.Technique
+import io.github.giuliorossetti.temperatureblanket.core.YarnWeight
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -183,3 +186,24 @@ data class DayStatisticsEntity(
     foreignKeys = [ForeignKey(CalendarEntity::class, ["id"], ["calendarId"], onDelete = ForeignKey.CASCADE)],
 )
 data class DayMarkEntity(val calendarId: Long, val date: LocalDate, val markedAt: Instant)
+
+/** Misure e filato scelti dall'utente; senza riga vale la proposta predefinita. */
+@Entity(
+    tableName = "blanket",
+    foreignKeys = [ForeignKey(CalendarEntity::class, ["id"], ["calendarId"], onDelete = ForeignKey.CASCADE)],
+)
+data class BlanketEntity(
+    @PrimaryKey val calendarId: Long,
+    val widthCm: Int,
+    val rowsPerDay: Int,
+    val weight: YarnWeight,
+    val technique: Technique,
+    val ballMetres: Int,
+    val sampleRowMetres: Double?,
+) {
+    constructor(calendarId: Long, spec: BlanketSpec) : this(
+        calendarId, spec.widthCm, spec.rowsPerDay, spec.weight, spec.technique, spec.ballMetres, spec.sampleRowMetres,
+    )
+
+    fun toSpec() = BlanketSpec(widthCm, rowsPerDay, weight, technique, ballMetres, sampleRowMetres)
+}

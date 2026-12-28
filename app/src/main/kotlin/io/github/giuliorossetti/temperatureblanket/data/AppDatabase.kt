@@ -6,6 +6,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import java.time.Instant
 import java.time.LocalDate
 
@@ -33,8 +35,9 @@ class Converters {
         DayAcquisitionEntity::class,
         DayStatisticsEntity::class,
         DayMarkEntity::class,
+        BlanketEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -43,7 +46,19 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun weather(): WeatherDao
 
     companion object {
+        const val NAME = "blanket.db"
+
+        /** Aggiunge le misure della coperta; i calendari esistenti restano intatti. */
+        private val addBlanket = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `blanket` (`calendarId` INTEGER NOT NULL, `widthCm` INTEGER NOT NULL, " +
+                    "`rowsPerDay` INTEGER NOT NULL, `weight` TEXT NOT NULL, `technique` TEXT NOT NULL, " +
+                    "`ballMetres` INTEGER NOT NULL, `sampleRowMetres` REAL, PRIMARY KEY(`calendarId`), " +
+                    "FOREIGN KEY(`calendarId`) REFERENCES `calendar`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            )
+        }
+
         fun open(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "blanket.db").build()
+            Room.databaseBuilder(context, AppDatabase::class.java, NAME).addMigrations(addBlanket).build()
     }
 }

@@ -4,19 +4,25 @@ import androidx.room.withTransaction
 import io.github.giuliorossetti.temperatureblanket.api.Place
 import io.github.giuliorossetti.temperatureblanket.core.Aggregate
 import io.github.giuliorossetti.temperatureblanket.core.Bands
+import io.github.giuliorossetti.temperatureblanket.core.BlanketSizes
+import io.github.giuliorossetti.temperatureblanket.core.BlanketSpec
 import io.github.giuliorossetti.temperatureblanket.core.DateRange
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
 import io.github.giuliorossetti.temperatureblanket.core.ScaleType
 import io.github.giuliorossetti.temperatureblanket.core.SeasonalPercentiles
+import io.github.giuliorossetti.temperatureblanket.core.YarnEstimate
+import io.github.giuliorossetti.temperatureblanket.core.YarnEstimator
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
 /** Scala con le soglie in °C dell'aggregato in uso. */
@@ -52,9 +58,16 @@ data class CalendarView(
     val scale: ResolvedScale?,
     val candidate: ResolvedScale?,
     val days: Map<LocalDate, DayView>,
+    val blanket: BlanketSpec,
 ) {
+    /** Righe con un colore, in ordine di lavorazione. */
+    val rows: List<DayView> = days.values.filter { it.band != null }.sortedBy { it.date }
+
+    /** La prossima riga da lavorare: la prima colorata e non ancora fatta. */
+    val nextRow: DayView? = rows.firstOrNull { !it.marked }
+
     val unseen: List<LocalDate> =
-        days.values.filter { it.band != null && it.acquisition?.seen == false }.map { it.date }.sorted()
+        rows.filter { it.acquisition?.seen == false }.map { it.date }
 
     /** Giorni che cambierebbero fascia o colore adottando la scala proposta. */
     fun changesWith(candidate: ResolvedScale): List<ScaleChange> = days.values.mapNotNull { day ->
@@ -95,11 +108,12 @@ class CalendarRepository(private val db: AppDatabase, private val clock: Clock =
             resolve(scales.find { it.id == calendar.candidateScaleId }, calendar.aggregate),
             weather.observeDays(calendarId),
             weather.observeStatistics(calendarId),
-            weather.observeMarks(calendarId),
-        ) { active, candidate, days, statistics, marks ->
+            combine(weather.observeMarks(calendarId), calendars.observeBlanket(calendarId), ::Pair),
+        ) { active, candidate, days, statistics, (marks, blanket) ->
             CalendarView(
                 calendar, row.location, active, candidate,
                 buildDays(calendar.aggregate, active, days, statistics, marks),
+                blanket?.toSpec() ?: BlanketSizes.default(calendar.period.days),
             )
         }
     }
@@ -227,9 +241,43 @@ class CalendarRepository(private val db: AppDatabase, private val clock: Clock =
         }
     }
 
+    /** Segna fatte tutte le righe colorate fino al giorno indicato, compreso. */
+    suspend fun markThrough(calendarId: Long, date: LocalDate) = weather.markThrough(calendarId, date, clock.instant())
+
+    suspend fun setBlanket(calendarId: Long, spec: BlanketSpec) {
+        spec.problem()?.let { throw IllegalArgumentException(it) }
+        calendars.upsertBlanket(BlanketEntity(calendarId, spec))
+    }
+
+    /** Stima del filato, aggiornata a ogni nuovo colore, misura o anno di storico. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeYarn(calendarId: Long): Flow<YarnEstimate?> = observe(calendarId).flatMapLatest { view ->
+        if (view == null) return@flatMapLatest flowOf(null)
+        weather.observeHistory(view.location.id, view.location.archiveSource).map { estimateYarn(view, it) }
+    }.flowOn(Dispatchers.Default)
+
+    private fun estimateYarn(view: CalendarView, history: List<HistoryDayEntity>): YarnEstimate? {
+        val scale = view.scale ?: return null
+        val values = history.associate { it.date to it.value(view.calendar.aggregate) }
+        val years = history.groupingBy { it.date.year }.eachCount().filterValues { it >= MIN_DAYS_IN_YEAR }
+            .keys.sorted().takeLast(ESTIMATE_YEARS)
+        return YarnEstimator.estimate(
+            view.calendar.period, view.rows.associate { it.date to requireNotNull(it.band) },
+            scale.definition.colors.size, years, view.blanket,
+        ) { year, date ->
+            values[YarnEstimator.sameDay(date, year)]?.let { scale.bandOf(date, it) }
+        }
+    }
+
     suspend fun markSeen(calendarId: Long) = weather.markSeen(calendarId)
 
     suspend fun delete(calendarId: Long) = calendars.delete(calendarId)
 
     suspend fun hasActive(): Boolean = calendars.activeIds().isNotEmpty()
+
+    companion object {
+        /** Anni passati su cui si basa la stima dei giorni futuri. */
+        const val ESTIMATE_YEARS = 10
+        private const val MIN_DAYS_IN_YEAR = 360
+    }
 }
