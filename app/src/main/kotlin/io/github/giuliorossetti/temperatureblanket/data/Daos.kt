@@ -76,9 +76,6 @@ interface CalendarDao {
     @Query("SELECT * FROM scale WHERE calendarId = :calendarId")
     fun observeScales(calendarId: Long): Flow<List<ScaleEntity>>
 
-    @Query("SELECT * FROM scale")
-    fun observeAllScales(): Flow<List<ScaleEntity>>
-
     @Query("SELECT COALESCE(MAX(version), 0) FROM scale WHERE calendarId = :calendarId")
     suspend fun lastScaleVersion(calendarId: Long): Int
 

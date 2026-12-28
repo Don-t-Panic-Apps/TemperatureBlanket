@@ -9,7 +9,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import io.github.giuliorossetti.temperatureblanket.AppContainer
 
-/** Pila di schermate salvabile: "home", "new", "calendar/<id>", "scale/<id>". */
+/**
+ * Pila di schermate salvabile: "home", "new/<visita>", "calendar/<id>", "scale/<id>/<visita>".
+ * La visita distingue le aperture successive, che devono ripartire da un modulo pulito.
+ */
 @Composable
 fun BlanketApp(container: AppContainer, requestedCalendar: Long?, onRequestHandled: () -> Unit) {
     var stack by rememberSaveable { mutableStateOf(arrayListOf("home")) }
@@ -29,17 +32,18 @@ fun BlanketApp(container: AppContainer, requestedCalendar: Long?, onRequestHandl
     BackHandler(enabled = stack.size > 1) { back() }
 
     val route = stack.last()
-    val id = route.substringAfter('/', "").toLongOrNull()
+    val id = route.split('/').getOrNull(1)?.toLongOrNull()
     when {
-        route == "new" -> NewCalendarScreen(
+        route.startsWith("new/") -> NewCalendarScreen(
             container,
+            key = route,
             onBack = ::back,
             onCreated = { stack = arrayListOf("home", "calendar/$it") },
         )
         route.startsWith("calendar/") && id != null -> CalendarScreen(
-            container, id, onBack = ::back, onEditScale = { open("scale/$id") },
+            container, id, onBack = ::back, onEditScale = { open("scale/$id/${System.nanoTime()}") },
         )
-        route.startsWith("scale/") && id != null -> ScaleScreen(container, id, onBack = ::back)
-        else -> HomeScreen(container, onOpen = { open("calendar/$it") }, onNew = { open("new") })
+        route.startsWith("scale/") && id != null -> ScaleScreen(container, id, key = route, onBack = ::back)
+        else -> HomeScreen(container, onOpen = { open("calendar/$it") }, onNew = { open("new/${System.nanoTime()}") })
     }
 }

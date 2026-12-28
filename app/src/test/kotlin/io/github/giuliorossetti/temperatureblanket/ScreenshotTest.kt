@@ -2,16 +2,21 @@ package io.github.giuliorossetti.temperatureblanket
 
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.testing.WorkManagerTestInitHelper
@@ -32,6 +37,7 @@ import kotlin.math.sin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -84,9 +90,21 @@ class ScreenshotTest {
 
     private fun shoot(name: String) {
         compose.waitForIdle()
+        assertNoTruncatedText(name)
         val file = File("build/screenshots/$name.png").apply { parentFile!!.mkdirs() }
         val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** Nessun testo deve risultare tagliato, neppure sullo schermo stretto con caratteri grandi. */
+    private fun assertNoTruncatedText(screen: String) {
+        val nodes = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+        for (node in nodes.fetchSemanticsNodes()) {
+            val layouts = mutableListOf<TextLayoutResult>()
+            node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+            val cut = layouts.any { it.hasVisualOverflow }
+            assertFalse("$screen: testo tagliato ${node.config.getOrNull(SemanticsProperties.Text)}", cut)
+        }
     }
 
     private fun waitForText(text: String) = compose.waitUntil(10_000) {
@@ -116,6 +134,15 @@ class ScreenshotTest {
         show(1)
         waitForText("Dicembre 2026")
         shoot("3-calendario-percentile")
+    }
+
+    @Test
+    @Config(qualifiers = "it-rIT-w360dp-h1400dp-xhdpi", fontScale = 1.3f)
+    fun `schermo stretto e caratteri grandi`() {
+        seed(ScaleDefinition.percentilePreset.copy(historyYears = 5))
+        show(1)
+        waitForText("Dicembre 2026")
+        shoot("9-stretto")
     }
 
     @Test

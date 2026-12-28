@@ -80,11 +80,10 @@ fun HomeScreen(container: AppContainer, onOpen: (Long) -> Unit, onNew: () -> Uni
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                text = { Text("Nuovo calendario") },
-                icon = { Icon(painterResource(R.drawable.ic_add), null) },
-                onClick = onNew,
-            )
+            ExtendedFloatingActionButton(onNew) {
+                Icon(painterResource(R.drawable.ic_add), null)
+                Text("Nuovo calendario", Modifier.padding(start = 12.dp))
+            }
         },
     ) { padding ->
         val list = calendars

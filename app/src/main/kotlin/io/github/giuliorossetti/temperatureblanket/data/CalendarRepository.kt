@@ -201,7 +201,10 @@ class CalendarRepository(private val db: AppDatabase, private val clock: Clock =
 
     suspend fun acceptCandidate(calendarId: Long) = db.withTransaction {
         val candidate = calendars.calendar(calendarId)?.candidateScaleId ?: return@withTransaction
-        if (calendars.scale(candidate)?.ready == true) calendars.activateScale(calendarId, candidate)
+        if (calendars.scale(candidate)?.ready != true) return@withTransaction
+        calendars.activateScale(calendarId, candidate)
+        // Se la scala precedente non era mai stata calibrata, questi giorni prendono colore adesso.
+        weather.claimColored(calendarId, clock.instant())
     }
 
     suspend fun discardCandidate(calendarId: Long) = db.withTransaction {

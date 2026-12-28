@@ -65,8 +65,8 @@ class SyncEngineTest {
         assertEquals(AcquisitionStatus.PROVISIONAL, view.days.getValue(d("2026-12-27")).acquisition!!.status)
         assertNull("oggi non si colora", view.days[d("2026-12-28")])
         assertEquals(d("2023-01-01"), view.scale!!.scale.historyStart)
-        assertEquals(DataSource.ERA5_LAND, view.scale!!.scale.historySource)
-        assertEquals(366, view.scale!!.seasonalThresholds.size)
+        assertEquals(DataSource.ERA5_LAND, view.scale.scale.historySource)
+        assertEquals(366, view.scale.seasonalThresholds.size)
 
         repository.setMarked(id, d("2026-12-10"), true)
         repository.setMarked(id, d("2026-12-27"), true)
@@ -227,6 +227,23 @@ class SyncEngineTest {
         assertEquals(d("2026-12-31"), candidate.historyEnd)
         // Il 2025 era già salvato: si scarica soltanto il 2026.
         assertEquals(1, api.archiveCalls.drop(before).count { it.dates.days > 300 })
+    }
+
+    @Test
+    fun `se la calibrazione fallisce una scala assoluta sblocca i giorni gia acquisiti`() = runBlocking {
+        val id = create("2026-12-20", "2027-01-31", ScaleDefinition.percentilePreset.copy(historyYears = 1))
+        val broken = api.archiveTemperature
+        api.archiveTemperature = { if (it < Instant.parse("2026-01-01T00:00:00Z").epochSecond) throw WeatherException("Rifiutata.", false) else broken(it) }
+        val result = engine.sync(id)
+        assertEquals(emptyList<LocalDate>(), result.newlyColored)
+        assertEquals("Rifiutata.", result.problem)
+        assertEquals(8, view(id).days.values.count { it.acquisition!!.isColorable })
+
+        repository.proposeScale(id, ScaleDefinition.absolutePreset)
+        repository.acceptCandidate(id)
+        assertEquals(8, view(id).days.values.count { it.band != null })
+        repository.setMarked(id, d("2026-12-21"), true)
+        assertTrue(view(id).days.getValue(d("2026-12-21")).marked)
     }
 
     @Test

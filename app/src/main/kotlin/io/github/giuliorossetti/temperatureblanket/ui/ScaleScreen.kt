@@ -129,8 +129,8 @@ class ScaleViewModel(private val container: AppContainer, private val id: Long) 
 }
 
 @Composable
-fun ScaleScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit) {
-    val model = viewModel(key = "scale-$calendarId") { ScaleViewModel(container, calendarId) }
+fun ScaleScreen(container: AppContainer, calendarId: Long, key: String, onBack: () -> Unit) {
+    val model = viewModel(key = key) { ScaleViewModel(container, calendarId) }
     val current by model.view.collectAsStateWithLifecycle()
     val progress by model.progress.collectAsStateWithLifecycle()
     LaunchedEffect(current?.scale?.scale?.id) {

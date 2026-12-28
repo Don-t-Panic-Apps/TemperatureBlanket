@@ -356,7 +356,7 @@ private fun DayCell(
             .then(if (border != null) Modifier.border(border, shape) else Modifier)
             .then(if (state == DayState.OUTSIDE) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
             .semantics(mergeDescendants = true) { contentDescription = description }
-            .padding(4.dp),
+            .padding(3.dp),
     ) {
         Box(Modifier.fillMaxSize().clearAndSetSemantics { }) {
             Text(
@@ -429,7 +429,7 @@ private fun Symbols() {
     )
     rows.forEach { (symbol, label) ->
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(symbol, Modifier.size(28.dp, 20.dp), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+            Text(symbol, Modifier.widthIn(min = 28.dp), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
             Text(label, style = MaterialTheme.typography.bodyMedium)
         }
     }

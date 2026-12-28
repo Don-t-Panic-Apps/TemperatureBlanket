@@ -192,8 +192,8 @@ class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
 }
 
 @Composable
-fun NewCalendarScreen(container: AppContainer, onBack: () -> Unit, onCreated: (Long) -> Unit) {
-    val model = viewModel { NewCalendarViewModel(container) }
+fun NewCalendarScreen(container: AppContainer, key: String, onBack: () -> Unit, onCreated: (Long) -> Unit) {
+    val model = viewModel(key = key) { NewCalendarViewModel(container) }
     val locationPermission = rememberLauncherForActivityResult(RequestPermission()) { granted ->
         if (granted) model.useDevice() else model.permissionDenied()
     }
