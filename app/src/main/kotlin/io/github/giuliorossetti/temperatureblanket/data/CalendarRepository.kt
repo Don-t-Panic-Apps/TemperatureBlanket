@@ -1,0 +1,232 @@
+package io.github.giuliorossetti.temperatureblanket.data
+
+import androidx.room.withTransaction
+import io.github.giuliorossetti.temperatureblanket.api.Place
+import io.github.giuliorossetti.temperatureblanket.core.Aggregate
+import io.github.giuliorossetti.temperatureblanket.core.Bands
+import io.github.giuliorossetti.temperatureblanket.core.DateRange
+import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
+import io.github.giuliorossetti.temperatureblanket.core.ScaleType
+import io.github.giuliorossetti.temperatureblanket.core.SeasonalPercentiles
+import java.time.Clock
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+
+/** Scala con le soglie in °C dell'aggregato in uso. */
+data class ResolvedScale(val scale: ScaleEntity, val seasonalThresholds: Map<Int, List<Double>>) {
+    val definition: ScaleDefinition = scale.definition
+
+    /** Limiti in °C validi per il giorno, o null se la scala non è ancora calibrata. */
+    fun boundariesFor(date: LocalDate): List<Double>? = when (scale.type) {
+        ScaleType.ABSOLUTE -> scale.boundaries
+        ScaleType.SEASONAL_PERCENTILE -> seasonalThresholds[date.monthValue * 100 + date.dayOfMonth]
+    }
+
+    fun bandOf(date: LocalDate, value: Double): Int? = boundariesFor(date)?.let { Bands.indexOf(value, it) }
+}
+
+data class DayView(
+    val date: LocalDate,
+    val acquisition: DayAcquisitionEntity?,
+    /** Statistiche della fonte in uso. */
+    val statistics: DayStatisticsEntity?,
+    /** Statistiche provvisorie sostituite dal dato consolidato. */
+    val superseded: DayStatisticsEntity?,
+    val marked: Boolean,
+    val value: Double?,
+    /** Presente solo se il giorno è completo e la scala è pronta. */
+    val band: Int?,
+    val color: Int?,
+)
+
+data class CalendarView(
+    val calendar: CalendarEntity,
+    val location: LocationEntity,
+    val scale: ResolvedScale?,
+    val candidate: ResolvedScale?,
+    val days: Map<LocalDate, DayView>,
+) {
+    val unseen: List<LocalDate> =
+        days.values.filter { it.band != null && it.acquisition?.seen == false }.map { it.date }.sorted()
+
+    /** Giorni che cambierebbero fascia o colore adottando la scala proposta. */
+    fun changesWith(candidate: ResolvedScale): List<ScaleChange> = days.values.mapNotNull { day ->
+        val value = day.value ?: return@mapNotNull null
+        val from = day.band ?: return@mapNotNull null
+        val to = candidate.bandOf(day.date, value) ?: return@mapNotNull null
+        val fromColor = day.color ?: return@mapNotNull null
+        val toColor = candidate.definition.colors[to]
+        ScaleChange(day.date, value, from, to, fromColor, toColor).takeIf { from != to || fromColor != toColor }
+    }.sortedBy { it.date }
+}
+
+data class ScaleChange(
+    val date: LocalDate,
+    val value: Double,
+    val fromBand: Int,
+    val toBand: Int,
+    val fromColor: Int,
+    val toColor: Int,
+)
+
+class CalendarRepository(private val db: AppDatabase, private val clock: Clock = Clock.systemUTC()) {
+    private val calendars = db.calendars()
+    private val weather = db.weather()
+
+    fun observeIds(): Flow<List<Long>> =
+        calendars.observeAll().map { list -> list.map { it.calendar.id } }.distinctUntilChanged()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observe(calendarId: Long): Flow<CalendarView?> = combine(
+        calendars.observe(calendarId),
+        calendars.observeScales(calendarId),
+    ) { row, scales -> row to scales }.flatMapLatest { (row, scales) ->
+        if (row == null) return@flatMapLatest flowOf(null)
+        val calendar = row.calendar
+        combine(
+            resolve(scales.find { it.id == calendar.activeScaleId }, calendar.aggregate),
+            resolve(scales.find { it.id == calendar.candidateScaleId }, calendar.aggregate),
+            weather.observeDays(calendarId),
+            weather.observeStatistics(calendarId),
+            weather.observeMarks(calendarId),
+        ) { active, candidate, days, statistics, marks ->
+            CalendarView(
+                calendar, row.location, active, candidate,
+                buildDays(calendar.aggregate, active, days, statistics, marks),
+            )
+        }
+    }
+
+    private fun resolve(scale: ScaleEntity?, aggregate: Aggregate): Flow<ResolvedScale?> = when {
+        scale == null -> flowOf(null)
+        scale.type == ScaleType.ABSOLUTE -> flowOf(ResolvedScale(scale, emptyMap()))
+        else -> calendars.observeThresholds(scale.id, aggregate).map { rows ->
+            ResolvedScale(scale, rows.associate { it.monthDay to it.thresholds })
+        }
+    }
+
+    private fun buildDays(
+        aggregate: Aggregate,
+        scale: ResolvedScale?,
+        days: List<DayAcquisitionEntity>,
+        statistics: List<DayStatisticsEntity>,
+        marks: List<DayMarkEntity>,
+    ): Map<LocalDate, DayView> {
+        val statisticsByDate = statistics.groupBy { it.date }
+        val marked = marks.mapTo(HashSet()) { it.date }
+        return days.associate { day ->
+            val available = statisticsByDate[day.date].orEmpty()
+            val current = available.find { it.source == day.source }
+            val value = current?.values?.value(aggregate)
+            val band = if (day.isColorable && value != null) scale?.bandOf(day.date, value) else null
+            day.date to DayView(
+                date = day.date,
+                acquisition = day,
+                statistics = current,
+                superseded = available.find {
+                    day.source?.isReanalysis == true && !it.source.isReanalysis && it.values.isComplete
+                },
+                marked = day.date in marked,
+                value = value,
+                band = band,
+                color = band?.let { scale?.definition?.colors?.get(it) },
+            )
+        }
+    }
+
+    suspend fun create(
+        place: Place,
+        period: DateRange,
+        aggregate: Aggregate,
+        definition: ScaleDefinition,
+        name: String = place.name,
+    ): Long = db.withTransaction {
+        definition.problem()?.let { throw IllegalArgumentException(it) }
+        val locationId = calendars.findLocation(place.latitude, place.longitude, place.zoneId)?.id
+            ?: calendars.insert(
+                LocationEntity(
+                    name = place.name, area = place.area, country = place.country,
+                    latitude = place.latitude, longitude = place.longitude, zoneId = place.zoneId,
+                ),
+            )
+        val id = calendars.insert(
+            CalendarEntity(
+                name = name, locationId = locationId, startDate = period.start, endDate = period.end,
+                aggregate = aggregate, createdAt = clock.instant(),
+            ),
+        )
+        calendars.activateScale(id, insertScale(id, definition, ZoneId.of(place.zoneId)))
+        id
+    }
+
+    private suspend fun insertScale(calendarId: Long, definition: ScaleDefinition, zone: ZoneId): Long {
+        val history = if (definition.type == ScaleType.SEASONAL_PERCENTILE) {
+            SeasonalPercentiles.historyRange(definition.historyYears, zone, clock.instant())
+        } else {
+            null
+        }
+        return calendars.insert(
+            ScaleEntity(
+                calendarId = calendarId,
+                version = calendars.lastScaleVersion(calendarId) + 1,
+                type = definition.type,
+                boundaries = definition.boundaries,
+                colors = definition.colors,
+                historyYears = definition.historyYears,
+                windowDays = definition.windowDays,
+                historyStart = history?.start,
+                historyEnd = history?.end,
+                historySource = null,
+                ready = history == null,
+                createdAt = clock.instant(),
+            ),
+        )
+    }
+
+    /** Crea una nuova versione della scala senza applicarla: serve la conferma dell'utente. */
+    suspend fun proposeScale(calendarId: Long, definition: ScaleDefinition) = db.withTransaction {
+        definition.problem()?.let { throw IllegalArgumentException(it) }
+        val calendar = calendars.calendar(calendarId) ?: return@withTransaction
+        calendar.candidateScaleId?.let { calendars.deleteScale(it) }
+        val zone = calendars.location(calendar.locationId).zone
+        calendars.setCandidate(calendarId, insertScale(calendarId, definition, zone))
+    }
+
+    suspend fun acceptCandidate(calendarId: Long) = db.withTransaction {
+        val candidate = calendars.calendar(calendarId)?.candidateScaleId ?: return@withTransaction
+        if (calendars.scale(candidate)?.ready == true) calendars.activateScale(calendarId, candidate)
+    }
+
+    suspend fun discardCandidate(calendarId: Long) = db.withTransaction {
+        val candidate = calendars.calendar(calendarId)?.candidateScaleId ?: return@withTransaction
+        calendars.setCandidate(calendarId, null)
+        calendars.deleteScale(candidate)
+    }
+
+    suspend fun setAggregate(calendarId: Long, aggregate: Aggregate) = calendars.setAggregate(calendarId, aggregate)
+
+    suspend fun setMonitoring(calendarId: Long, active: Boolean) =
+        calendars.setMonitoring(calendarId, if (active) Monitoring.ACTIVE else Monitoring.STOPPED)
+
+    /** Solo i giorni colorati si possono marcare; smarcare è sempre possibile. */
+    suspend fun setMarked(calendarId: Long, date: LocalDate, marked: Boolean) = db.withTransaction {
+        if (!marked) {
+            weather.deleteMark(calendarId, date)
+        } else if (weather.day(calendarId, date)?.coloredAt != null) {
+            weather.insertMark(DayMarkEntity(calendarId, date, clock.instant()))
+        }
+    }
+
+    suspend fun markSeen(calendarId: Long) = weather.markSeen(calendarId)
+
+    suspend fun delete(calendarId: Long) = calendars.delete(calendarId)
+
+    suspend fun hasActive(): Boolean = calendars.activeIds().isNotEmpty()
+}

@@ -22,3 +22,4 @@ dependencyResolutionManagement {
 rootProject.name = "TemperatureBlanket"
 include(":core")
 
+include(":app")
