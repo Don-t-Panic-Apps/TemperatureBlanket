@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -19,6 +20,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.testing.WorkManagerTestInitHelper
 import io.github.giuliorossetti.temperatureblanket.core.Aggregate
+import io.github.giuliorossetti.temperatureblanket.core.ColorRamp
 import io.github.giuliorossetti.temperatureblanket.core.DateRange
 import io.github.giuliorossetti.temperatureblanket.core.LocalDays
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
@@ -186,6 +188,15 @@ class ScreenshotTest {
         compose.onNodeWithText("Media IQR").performScrollTo().performClick()
         compose.onNodeWithText("Percentili locali").performScrollTo().performClick()
         shoot("6-creazione")
+        // Le fasce si scelgono già qui: si parte da sette percentili e se ne aggiunge una.
+        compose.onNodeWithText("Viridis").performScrollTo().performClick()
+        compose.onNodeWithText("Aggiungi fascia più calda").performScrollTo().performClick()
+        waitForText("8 fasce")
+        compose.onNodeWithContentDescription("Azioni per la fascia 1").performScrollTo().performClick()
+        compose.onNodeWithText("Togli fascia").performClick()
+        waitForText("7 fasce")
+        shoot("6b-creazione-fasce")
+        compose.onNodeWithText("Crea calendario").performScrollTo().assertIsEnabled()
     }
 
     @Test
@@ -195,9 +206,9 @@ class ScreenshotTest {
         waitForText("Dicembre 2026")
         compose.onNodeWithContentDescription("Altre azioni").performClick()
         compose.onNodeWithText("Modifica scala").performClick()
-        waitForText("Tipo di scala")
+        waitForText("9 fasce")
         shoot("7-editor")
-        val wider = ScaleDefinition.absolutePreset.copy(boundaries = listOf(0.0, 4.0, 8.0, 12.0, 18.0, 24.0))
+        val wider = ScaleDefinition.absolutePreset.copy(boundaries = listOf(0.0, 4.0, 8.0, 12.0, 18.0, 24.0), colors = ColorRamp.RAINBOW.colors(7))
         runBlocking { container.repository.proposeScale(id, wider) }
         waitForText("Applica la scala")
         shoot("8-anteprima")

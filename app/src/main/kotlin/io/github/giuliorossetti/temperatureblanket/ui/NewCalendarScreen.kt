@@ -35,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -46,7 +45,6 @@ import io.github.giuliorossetti.temperatureblanket.api.WeatherException
 import io.github.giuliorossetti.temperatureblanket.core.Aggregate
 import io.github.giuliorossetti.temperatureblanket.core.DateRange
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
-import io.github.giuliorossetti.temperatureblanket.core.ScaleType
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
@@ -81,8 +79,7 @@ class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
     var start by mutableStateOf<LocalDate>(LocalDate.of(today.year, 1, 1))
     var end by mutableStateOf<LocalDate>(LocalDate.of(today.year, 12, 31))
     var aggregate by mutableStateOf(Aggregate.MEAN)
-    var scaleType by mutableStateOf(ScaleType.ABSOLUTE)
-    var years by mutableStateOf(ScaleDefinition.DEFAULT_HISTORY_YEARS.toString())
+    var scale by mutableStateOf(ScaleDraft(ScaleDefinition.absolutePreset))
 
     private var job: Job? = null
 
@@ -163,16 +160,13 @@ class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
     /** Quattro decimali: circa dieci metri, ben oltre la risoluzione dei dati. */
     private fun round(value: Double) = BigDecimal(value).setScale(4, RoundingMode.HALF_UP).toDouble()
 
-    private val definition: ScaleDefinition
-        get() = ScaleDefinition.preset(scaleType).copy(historyYears = years.trim().toIntOrNull() ?: 0)
-
     val problem: String?
         get() = when {
             place == null -> "Scegli una località."
             end.isBefore(start) -> "La data finale precede quella iniziale."
             start.isBefore(EARLIEST) -> "I dati cominciano dal ${Texts.date(EARLIEST)}."
             end.isAfter(start.plusYears(MAX_YEARS)) -> "Il periodo è troppo lungo."
-            else -> if (scaleType == ScaleType.SEASONAL_PERCENTILE) definition.problem() else null
+            else -> scale.toDefinition().problem()
         }
 
     fun create(onCreated: (Long) -> Unit) {
@@ -181,7 +175,7 @@ class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
         run {
             val id = container.repository.create(
                 selected, DateRange(start, end), aggregate,
-                if (scaleType == ScaleType.ABSOLUTE) ScaleDefinition.absolutePreset else definition,
+                scale.toDefinition(),
                 name.trim().ifEmpty { selected.name },
             )
             container.scheduler.ensurePeriodic()
@@ -217,19 +211,7 @@ fun NewCalendarScreen(container: AppContainer, key: String, onBack: () -> Unit, 
                     } + " Potrai cambiarla senza riscaricare i dati.",
                 )
             }
-            Section("Scala dei colori") {
-                Choices(ScaleType.entries, model.scaleType, Texts::scaleType) { model.scaleType = it }
-                if (model.scaleType == ScaleType.ABSOLUTE) {
-                    Muted("Sette fasce fisse in °C, da sotto 0 a oltre 25.")
-                } else {
-                    Muted("Ogni giorno è confrontato con i giorni vicini (±15) degli anni passati, nella stessa località.")
-                    OutlinedTextField(
-                        model.years, { model.years = it }, label = { Text("Anni di storico") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    )
-                }
-                Muted("Fasce, soglie e colori si modificano dal calendario.")
-            }
+            ScaleFields(model.scale, active = null) { model.scale = it }
             val problem = model.problem
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(

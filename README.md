@@ -10,7 +10,7 @@ App Android nativa che colora ogni giorno secondo la sua temperatura, come le co
 
 - **Località** da ricerca, da posizione approssimativa letta una sola volta, o da coordinate. Non serve mai la posizione in background.
 - **Tre aggregati** delle temperature orarie: media, mediana e media IQR. Cambiarli ricolora il calendario senza riscaricare nulla.
-- **Due scale** a fasce discrete: soglie assolute in °C, oppure percentili dello storico locale nella stessa stagione. Fasce, soglie e colori sono modificabili, con anteprima dei giorni che cambierebbero.
+- **Due scale** a fasce discrete: soglie assolute in °C, oppure percentili dello storico locale nella stessa stagione. Si sceglie il numero di fasce (da 2 a 20), le soglie, una delle sei palette o i singoli colori, sia alla creazione sia dopo, con anteprima dei giorni che cambierebbero.
 - **Marcatura manuale** dei giorni colorati, indipendente dal colore e conservata a ogni ricalcolo.
 - **Aggiornamento automatico** con recupero dei giorni saltati e una sola notifica per i nuovi colori.
 
@@ -68,8 +68,10 @@ Si usano le temperature orarie del giorno civile della località.
 
 Ogni fascia comprende il limite inferiore ed esclude quello superiore.
 
-- **Soglie assolute**: `<0, 0–5, 5–10, 10–15, 15–20, 20–25, ≥25 °C`.
+- **Soglie assolute**: `<0, 0–5, 5–10, 10–15, 15–20, 20–25, 25–30, 30–35, ≥35 °C`.
 - **Percentili locali**: `<10, 10–25, 25–40, 40–60, 60–75, 75–90, ≥90`, sugli ultimi 20 anni solari completi. Per ogni giorno dell'anno la distribuzione raccoglie, in ciascun anno, i giorni entro ±15 dalla stessa ricorrenza. La finestra usa date reali e attraversa il capodanno; negli anni comuni il 29 febbraio è centrato sul 28.
+
+Le fasce si possono aggiungere ai due estremi, dividere, togliere o generare tutte della stessa ampiezza. Cambiando il numero di fasce la palette si ridistribuisce, mentre i colori scelti a mano restano alle loro fasce.
 
 Le soglie percentili sono congelate con periodo, fonte e versione, per tutti e tre gli aggregati. Ogni modifica o ricalibrazione crea una **nuova versione proposta**: vedi quali giorni cambierebbero e decidi se applicarla.
 

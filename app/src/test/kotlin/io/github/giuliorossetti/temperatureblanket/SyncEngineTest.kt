@@ -6,6 +6,7 @@ import io.github.giuliorossetti.temperatureblanket.core.AcquisitionStatus
 import io.github.giuliorossetti.temperatureblanket.core.Aggregate
 import io.github.giuliorossetti.temperatureblanket.core.DateRange
 import io.github.giuliorossetti.temperatureblanket.core.LocalDays
+import io.github.giuliorossetti.temperatureblanket.core.Palette
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
 import io.github.giuliorossetti.temperatureblanket.data.CalendarRepository
 import io.github.giuliorossetti.temperatureblanket.data.DataSource
@@ -189,7 +190,7 @@ class SyncEngineTest {
         val id = create("2026-12-01", "2026-12-20")
         engine.sync(id)
         val active = view(id).scale!!.scale.id
-        val wider = ScaleDefinition.absolutePreset.copy(boundaries = listOf(-20.0, -10.0, 0.0, 7.0, 20.0, 25.0))
+        val wider = ScaleDefinition.absolutePreset.copy(boundaries = listOf(-20.0, -10.0, 0.0, 7.0, 20.0, 25.0), colors = Palette.coldToWarm(7))
         repository.proposeScale(id, wider)
         var view = view(id)
         assertEquals(active, view.scale!!.scale.id)
