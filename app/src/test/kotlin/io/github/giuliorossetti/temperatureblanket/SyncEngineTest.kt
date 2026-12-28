@@ -1,5 +1,6 @@
 package io.github.giuliorossetti.temperatureblanket
 
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.giuliorossetti.temperatureblanket.api.WeatherException
 import io.github.giuliorossetti.temperatureblanket.core.AcquisitionStatus
@@ -8,6 +9,7 @@ import io.github.giuliorossetti.temperatureblanket.core.DateRange
 import io.github.giuliorossetti.temperatureblanket.core.LocalDays
 import io.github.giuliorossetti.temperatureblanket.core.Palette
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
+import io.github.giuliorossetti.temperatureblanket.data.AppDatabase
 import io.github.giuliorossetti.temperatureblanket.data.CalendarRepository
 import io.github.giuliorossetti.temperatureblanket.data.DataSource
 import io.github.giuliorossetti.temperatureblanket.data.Monitoring
@@ -286,6 +288,61 @@ class SyncEngineTest {
         val calls = api.calls
         assertEquals(30, engine.sync(create("2026-11-01", "2026-11-30")).newlyColored.size)
         assertEquals(calls, api.calls)
+    }
+
+    @Test
+    fun `la stima dei gomitoli usa lo storico e lo scarica una volta sola`() = runBlocking {
+        val id = create("2026-12-01", "2027-11-30")
+        engine.sync(id)
+        val partial = repository.observeYarn(id).first()!!
+        assertEquals(365 - 27, partial.missingDays)
+        assertFalse(engine.prepareEstimate(id))
+        val full = repository.observeYarn(id).first()!!
+        assertEquals(0, full.missingDays)
+        assertEquals((2016..2025).toList(), full.years)
+        // Sempre 8 °C: tutto nella fascia 5–10. 365 righe da 1,2 m × 4,1 più una codina, più il 10%.
+        assertEquals(365.0, full.bands[2].expectedDays, 1e-9)
+        assertEquals(365 * 4.92 + 0.3, full.bands[2].expectedMetres, 1e-6)
+        assertEquals(24, full.balls)
+        val calls = api.calls
+        engine.prepareEstimate(id)
+        assertEquals(calls, api.calls)
+
+        repository.setBlanket(id, view(id).blanket.copy(rowsPerDay = 2))
+        assertEquals(47, repository.observeYarn(id).first()!!.balls)
+    }
+
+    @Test
+    fun `si segnano fatte tutte le righe fino a un giorno`() = runBlocking {
+        val id = create("2026-12-01", "2026-12-31")
+        engine.sync(id)
+        assertEquals(d("2026-12-01"), view(id).nextRow!!.date)
+        repository.markThrough(id, d("2026-12-10"))
+        repository.markThrough(id, d("2026-12-10"))
+        assertEquals(d("2026-12-11"), view(id).nextRow!!.date)
+        assertEquals(10, view(id).rows.count { it.marked })
+    }
+
+    @Test
+    fun `l'aggiornamento dalla versione 1 conserva i calendari`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<BlanketApplication>()
+        context.deleteDatabase(AppDatabase.NAME)
+        val first = AppDatabase.open(context)
+        val id = CalendarRepository(first, clock).create(
+            FakeWeather.PISA, DateRange(d("2026-12-01"), d("2026-12-31")), Aggregate.MEAN, ScaleDefinition.absolutePreset,
+        )
+        first.close()
+        // La versione 1 è identica, senza la tabella delle misure.
+        context.openOrCreateDatabase(AppDatabase.NAME, 0, null).use {
+            it.execSQL("DROP TABLE blanket")
+            it.version = 1
+        }
+        val upgraded = AppDatabase.open(context)
+        val repository = CalendarRepository(upgraded, clock)
+        assertEquals("Pisa", repository.observe(id).first()!!.calendar.name)
+        repository.setBlanket(id, repository.observe(id).first()!!.blanket.copy(widthCm = 90))
+        assertEquals(90, repository.observe(id).first()!!.blanket.widthCm)
+        upgraded.close()
     }
 
     @Test

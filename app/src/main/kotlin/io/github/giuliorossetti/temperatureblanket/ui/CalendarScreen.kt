@@ -1,5 +1,6 @@
 package io.github.giuliorossetti.temperatureblanket.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -25,15 +27,21 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -87,6 +95,23 @@ class CalendarViewModel(private val container: AppContainer, private val id: Lon
     val progress = container.engine.progress.map { it?.takeIf { p -> p.calendarId == id } }
         .stateIn(viewModelScope, sharing, null)
 
+    val yarn = repository.observeYarn(id).stateIn(viewModelScope, sharing, null)
+
+    /** Misure in modifica; si salvano appena sono valide. */
+    var form by mutableStateOf<BlanketForm?>(null)
+
+    fun updateForm(changed: BlanketForm) {
+        form = changed
+        val spec = changed.toSpec()
+        if (spec.problem() == null) viewModelScope.launch { repository.setBlanket(id, spec) }
+    }
+
+    fun prepareEstimate() = container.scheduler.prepareEstimate(id)
+
+    fun markThrough(date: LocalDate) {
+        viewModelScope.launch { repository.markThrough(id, date) }
+    }
+
     fun refresh() = container.scheduler.syncNow(id, force = true)
 
     fun setAggregate(aggregate: Aggregate) {
@@ -124,53 +149,88 @@ class CalendarViewModel(private val container: AppContainer, private val id: Lon
     }
 }
 
+private enum class Tab(val label: String, @DrawableRes val icon: Int) {
+    BLANKET("Coperta", R.drawable.ic_blanket),
+    CALENDAR("Calendario", R.drawable.ic_calendar),
+    YARN("Gomitoli", R.drawable.ic_yarn),
+}
+
 @Composable
 fun CalendarScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit, onEditScale: () -> Unit) {
     val model = viewModel(key = "calendar-$calendarId") { CalendarViewModel(container, calendarId) }
     val current by model.view.collectAsStateWithLifecycle()
     val sync by model.sync.collectAsStateWithLifecycle()
     val progress by model.progress.collectAsStateWithLifecycle()
+    val yarn by model.yarn.collectAsStateWithLifecycle()
     val now by rememberNow(container.clock)
+    var tab by rememberSaveable { mutableStateOf(Tab.BLANKET) }
     var selected by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var showUpdates by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(current?.calendar?.id) { current?.let { if (model.form == null) model.form = BlanketForm(it.blanket) } }
 
     Scaffold(
         topBar = {
             BackBar(current?.calendar?.name.orEmpty(), onBack) {
-                ActionIcon(R.drawable.ic_refresh, "Aggiorna ora", enabled = sync != SyncState.RUNNING) { model.refresh() }
-                CalendarMenu(current?.calendar?.monitoring, model::setMonitoring, onEditScale) { confirmDelete = true }
+                CalendarMenu(
+                    current?.calendar?.monitoring, model::refresh, { showUpdates = true }, model::setMonitoring, onEditScale,
+                ) { confirmDelete = true }
+            }
+        },
+        bottomBar = {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                Tab.entries.forEach {
+                    NavigationBarItem(
+                        tab == it, onClick = { tab = it },
+                        icon = { Icon(painterResource(it.icon), null) }, label = { Text(it.label) },
+                    )
+                }
             }
         },
     ) { padding ->
         val view = current ?: return@Scaffold
-        Box(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()), Alignment.TopCenter) {
+        // Ogni scheda ricorda la propria posizione di scorrimento.
+        val scroll = key(tab) { rememberScrollState() }
+        Box(Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(scroll), Alignment.TopCenter) {
             Column(
-                Modifier.widthIn(max = 600.dp).padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                Modifier.widthIn(max = 560.dp).padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                if (view.unseen.isNotEmpty()) UnseenBanner(view.unseen, model::markSeen)
-                if (view.calendar.candidateScaleId != null) {
-                    Panel(color = MaterialTheme.colorScheme.tertiaryContainer) {
-                        Text("C'è una nuova scala da confermare. I colori attuali non sono cambiati.")
-                        OutlinedButton(onEditScale) { Text("Vedi l'anteprima") }
+                ActivityLine(view, sync, progress) { showUpdates = true }
+                when (tab) {
+                    Tab.BLANKET -> {
+                        if (view.unseen.isNotEmpty()) UnseenBanner(view.unseen, model::markSeen)
+                        if (view.calendar.candidateScaleId != null) {
+                            Panel(color = MaterialTheme.colorScheme.tertiaryContainer) {
+                                Text("C'è una nuova scala da confermare. I colori attuali non sono cambiati.")
+                                OutlinedButton(onEditScale) { Text("Vedi l'anteprima") }
+                            }
+                        }
+                        BlanketTab(view, yarn, model::prepareEstimate, model::setMarked) { selected = it }
+                    }
+                    Tab.CALENDAR -> {
+                        Month(view, now) { selected = it }
+                        Section("Come si legge") { Symbols() }
+                    }
+                    Tab.YARN -> model.form?.let {
+                        YarnTab(view, it, yarn, progress, model::updateForm, model::prepareEstimate)
                     }
                 }
-                Month(view, now) { selected = it }
-                StatusPanel(view, sync, progress, container.notifier.isAllowed())
-                Section("Temperatura del giorno") {
-                    Choices(Aggregate.entries, view.calendar.aggregate, Texts::aggregate, model::setAggregate)
-                }
-                Section("Simboli") { Symbols() }
             }
         }
         selected?.let { date ->
-            DayDetail(view, date, now, onMark = { model.setMarked(date, it) }) { selected = null }
+            DayDetail(
+                view, date, now, onMark = { model.setMarked(date, it) }, onMarkThrough = { model.markThrough(date) },
+            ) { selected = null }
+        }
+        if (showUpdates) {
+            UpdatesSheet(view, sync, progress, container.notifier.isAllowed(), model::setAggregate) { showUpdates = false }
         }
         if (confirmDelete) {
             AlertDialog(
                 onDismissRequest = { confirmDelete = false },
-                title = { Text("Eliminare il calendario?") },
-                text = { Text("Colori e marcature di “${view.calendar.name}” andranno persi. Per fermare solo gli aggiornamenti, interrompi il monitoraggio.") },
+                title = { Text("Eliminare la coperta?") },
+                text = { Text("Colori e righe fatte di “${view.calendar.name}” andranno persi. Per fermare solo gli aggiornamenti, scegli “Interrompi aggiornamenti”.") },
                 confirmButton = { TextButton({ model.delete(onBack) }) { Text("Elimina") } },
                 dismissButton = { TextButton({ confirmDelete = false }) { Text("Annulla") } },
             )
@@ -178,9 +238,50 @@ fun CalendarScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit
     }
 }
 
+/** Una riga discreta, presente solo quando c'è qualcosa da dire. */
+@Composable
+private fun ActivityLine(view: CalendarView, sync: SyncState, progress: SyncProgress?, onDetails: () -> Unit) {
+    val problem = view.calendar.lastProblem
+    when {
+        progress != null -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Muted(if (progress.total > 1) "${progress.label}: ${progress.done + 1} di ${progress.total}" else progress.label)
+            LinearProgressIndicator({ progress.done.toFloat() / progress.total }, Modifier.fillMaxWidth())
+        }
+        problem != null -> Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(problem, Modifier.weight(1f), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            TextButton(onDetails) { Text("Dettagli") }
+        }
+        sync == SyncState.WAITING -> Muted("Aggiornamento in coda: parte appena c'è rete.")
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UpdatesSheet(
+    view: CalendarView,
+    sync: SyncState,
+    progress: SyncProgress?,
+    notifications: Boolean,
+    onAggregate: (Aggregate) -> Unit,
+    onDismiss: () -> Unit,
+) = ModalBottomSheet(onDismiss) {
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        Section("Temperatura del giorno") {
+            Choices(Aggregate.entries, view.calendar.aggregate, Texts::aggregate, onAggregate)
+            Muted("Cambiandola la coperta si ricolora, senza riscaricare i dati.")
+        }
+        StatusPanel(view, sync, progress, notifications)
+    }
+}
+
 @Composable
 private fun CalendarMenu(
     monitoring: Monitoring?,
+    onRefresh: () -> Unit,
+    onUpdates: () -> Unit,
     onMonitoring: (Boolean) -> Unit,
     onEditScale: () -> Unit,
     onDelete: () -> Unit,
@@ -196,13 +297,15 @@ private fun CalendarMenu(
                 action()
             },
         )
+        entry("Aggiorna ora", onRefresh)
         entry("Modifica scala", onEditScale)
+        entry("Dati e aggiornamenti", onUpdates)
         when (monitoring) {
-            Monitoring.ACTIVE -> entry("Interrompi monitoraggio") { onMonitoring(false) }
-            Monitoring.STOPPED -> entry("Riprendi monitoraggio") { onMonitoring(true) }
+            Monitoring.ACTIVE -> entry("Interrompi aggiornamenti") { onMonitoring(false) }
+            Monitoring.STOPPED -> entry("Riprendi aggiornamenti") { onMonitoring(true) }
             Monitoring.COMPLETED, null -> Unit
         }
-        entry("Elimina calendario", onDelete)
+        entry("Elimina coperta", onDelete)
     }
 }
 
@@ -210,7 +313,7 @@ private fun CalendarMenu(
 private fun UnseenBanner(dates: List<LocalDate>, onSeen: () -> Unit) = Panel(color = MaterialTheme.colorScheme.primaryContainer) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            if (dates.size == 1) "Nuovo colore per il ${Texts.date(dates.single())}" else "${dates.size} nuovi giorni colorati",
+            if (dates.size == 1) "È pronto il colore del ${Texts.date(dates.single())}" else "${dates.size} nuovi giorni da lavorare",
             Modifier.weight(1f),
         )
         TextButton(onSeen) { Text("Visto") }
@@ -221,9 +324,9 @@ private fun UnseenBanner(dates: List<LocalDate>, onSeen: () -> Unit) = Panel(col
 private fun StatusPanel(view: CalendarView, sync: SyncState, progress: SyncProgress?, notifications: Boolean) = Panel {
     Text(
         when (view.calendar.monitoring) {
-            Monitoring.ACTIVE -> "Monitoraggio attivo"
-            Monitoring.STOPPED -> "Monitoraggio interrotto"
-            Monitoring.COMPLETED -> "Calendario completato"
+            Monitoring.ACTIVE -> "Aggiornamenti attivi"
+            Monitoring.STOPPED -> "Aggiornamenti interrotti"
+            Monitoring.COMPLETED -> "Tutti i giorni sono definitivi"
         },
         style = MaterialTheme.typography.titleMedium,
     )
@@ -317,7 +420,7 @@ private fun DayCell(
 ) {
     val day = view.days[date]
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(10.dp)
     val color = day?.color?.takeIf { state == DayState.PROVISIONAL || state == DayState.CONSOLIDATED }
     val background = when {
         color != null -> Color(color)
@@ -343,10 +446,11 @@ private fun DayCell(
             append(". ").append(Texts.temperature(day.value))
             append(", fascia ").append(day.band + 1).append(", ").append(Texts.band(view.scale.definition, day.band))
         }
-        if (day?.marked == true) append(". Marcato")
+        if (day?.marked == true) append(". Riga fatta")
     }
     Box(
         modifier.clip(shape).background(background)
+            .then(if (color != null) Modifier.knitted(14.dp, 0.55f) else Modifier)
             .drawBehind {
                 if (state != DayState.INCOMPLETE) return@drawBehind
                 val step = 8.dp.toPx()
@@ -381,12 +485,6 @@ private fun DayCell(
     }
 }
 
-@Composable
-fun Swatch(color: Int, label: String, modifier: Modifier = Modifier) = Box(
-    modifier.size(28.dp).clip(RoundedCornerShape(6.dp)).background(Color(color)),
-    contentAlignment = Alignment.Center,
-) { Text(label, color = contentColor(color), style = MaterialTheme.typography.labelMedium) }
-
 /** Per i percentili le soglie in °C dipendono dal giorno: si mostrano quelle di [reference]. */
 @Composable
 fun Legend(scale: ResolvedScale, reference: LocalDate) {
@@ -394,7 +492,7 @@ fun Legend(scale: ResolvedScale, reference: LocalDate) {
     val percentile = definition.type == ScaleType.SEASONAL_PERCENTILE
     val boundaries = scale.boundariesFor(reference)
     Panel {
-        Text("Legenda", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        Text("I colori", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         if (percentile) {
             Muted(
                 if (boundaries == null) "Scala in calibrazione: le soglie in °C arrivano con lo storico."
@@ -403,7 +501,7 @@ fun Legend(scale: ResolvedScale, reference: LocalDate) {
         }
         definition.colors.forEachIndexed { index, color ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Swatch(color, "${index + 1}")
+                YarnBall(color, "${index + 1}")
                 Text(Texts.band(definition, index), Modifier.weight(1f))
                 if (percentile && boundaries != null) Text(Texts.celsiusBand(boundaries, index))
             }
@@ -428,7 +526,7 @@ private fun Symbols() {
         DayState.PENDING.symbol to DayState.PENDING.label,
         DayState.INCOMPLETE.symbol to "Dati incompleti, sfondo a righe",
         DayState.ERROR.symbol to DayState.ERROR.label,
-        "✓" to "Marcato da te",
+        "✓" to "Riga fatta",
     )
     rows.forEach { (symbol, label) ->
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -442,8 +540,8 @@ private fun Symbols() {
 @Composable
 fun MarkButton(marked: Boolean, enabled: Boolean, onMark: (Boolean) -> Unit) {
     if (marked) {
-        OutlinedButton({ onMark(false) }, Modifier.fillMaxWidth()) { Text("Togli la marcatura") }
+        OutlinedButton({ onMark(false) }, Modifier.fillMaxWidth()) { Text("Segna come da fare") }
     } else {
-        Button({ onMark(true) }, Modifier.fillMaxWidth(), enabled = enabled) { Text("Marca questo giorno") }
+        Button({ onMark(true) }, Modifier.fillMaxWidth(), enabled = enabled) { Text("Segna come fatta") }
     }
 }

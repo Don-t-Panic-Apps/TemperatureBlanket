@@ -136,7 +136,7 @@ private fun LazyListScope.preview(
                 },
                 style = MaterialTheme.typography.titleLarge,
             )
-            Muted("Finché non confermi, il calendario resta com'è. Le tue marcature non vengono toccate.")
+            Muted("Finché non confermi, la coperta resta com'è. Le righe fatte restano segnate.")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button({ model.accept(onDone) }) { Text("Applica la scala") }
                 OutlinedButton(model::discard) { Text("Scarta") }
@@ -157,9 +157,9 @@ private fun ChangeRow(change: ScaleChange, view: CalendarView, candidate: Resolv
         val from = view.scale?.let { Texts.band(it.definition, change.fromBand) }.orEmpty()
         Muted("Da $from a ${Texts.band(candidate.definition, change.toBand)}")
     }
-    Swatch(change.fromColor, "${change.fromBand + 1}")
+    YarnBall(change.fromColor, "${change.fromBand + 1}")
     Text("→")
-    Swatch(change.toColor, "${change.toBand + 1}")
+    YarnBall(change.toColor, "${change.toBand + 1}")
 }
 
 @Composable

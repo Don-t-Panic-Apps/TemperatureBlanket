@@ -194,7 +194,7 @@ fun NewCalendarScreen(container: AppContainer, key: String, onBack: () -> Unit, 
     // Il calendario si crea comunque: senza permesso gli aggiornamenti si leggono nell'app.
     val notificationPermission = rememberLauncherForActivityResult(RequestPermission()) { model.create(onCreated) }
 
-    Scaffold(topBar = { BackBar("Nuovo calendario", onBack) }) { padding ->
+    Scaffold(topBar = { BackBar("Nuova coperta", onBack) }) { padding ->
         Column(
             Modifier.padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
@@ -224,7 +224,7 @@ fun NewCalendarScreen(container: AppContainer, key: String, onBack: () -> Unit, 
                     },
                     enabled = problem == null && !model.busy,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Crea calendario") }
+                ) { Text("Avvia la coperta") }
                 Muted(problem ?: "Riceverai una notifica quando si colora un nuovo giorno, se lo consenti.")
             }
         }
@@ -242,7 +242,7 @@ private fun LocationSection(model: NewCalendarViewModel, onUseDevice: () -> Unit
             TextButton(model::clearPlace) { Text("Cambia località") }
         }
         OutlinedTextField(
-            model.name, { model.name = it }, Modifier.fillMaxWidth(), label = { Text("Nome del calendario") },
+            model.name, { model.name = it }, Modifier.fillMaxWidth(), label = { Text("Nome della coperta") },
             singleLine = true,
         )
         return@Section
@@ -291,7 +291,7 @@ private fun PeriodSection(model: NewCalendarViewModel) = Section("Periodo") {
         OutlinedButton({ picking = "start" }, Modifier.weight(1f)) { Text("Dal ${Texts.date(model.start)}") }
         OutlinedButton({ picking = "end" }, Modifier.weight(1f)) { Text("Al ${Texts.date(model.end)}") }
     }
-    Muted("La data finale può essere futura: i giorni si colorano man mano che passano.")
+    Muted("La data finale può essere futura: i colori arrivano man mano che i giorni passano.")
     when (picking) {
         "start" -> PickDate(model.start, { model.start = it }) { picking = null }
         "end" -> PickDate(model.end, { model.end = it }) { picking = null }

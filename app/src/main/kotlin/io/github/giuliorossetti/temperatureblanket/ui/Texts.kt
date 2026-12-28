@@ -44,6 +44,7 @@ object Texts {
     private val italian = Locale.ITALIAN
     private val dateFormat = DateTimeFormatter.ofPattern("d MMM yyyy", italian)
     private val longDateFormat = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", italian)
+    private val shortDateFormat = DateTimeFormatter.ofPattern("EEE d MMM", italian)
     private val dayMonthFormat = DateTimeFormatter.ofPattern("d MMMM", italian)
     private val monthFormat = DateTimeFormatter.ofPattern("LLLL yyyy", italian)
     private val timeFormat = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", italian)
@@ -52,6 +53,8 @@ object Texts {
 
     fun date(date: LocalDate): String = dateFormat.format(date)
     fun longDate(date: LocalDate): String = capitalized(longDateFormat.format(date))
+    fun shortDate(date: LocalDate): String = shortDateFormat.format(date)
+    fun balls(count: Int): String = if (count == 1) "1 gomitolo" else "$count gomitoli"
     fun dayMonth(date: LocalDate): String = dayMonthFormat.format(date)
     fun month(month: YearMonth): String = capitalized(monthFormat.format(month))
     fun time(instant: Instant): String = timeFormat.format(instant.atZone(ZoneId.systemDefault()))
@@ -108,7 +111,7 @@ object Texts {
     fun explain(view: CalendarView, date: LocalDate, state: DayState, now: Instant): String {
         val day = view.days[date]
         return when (state) {
-            DayState.OUTSIDE -> "Questo giorno non fa parte del calendario."
+            DayState.OUTSIDE -> "Questo giorno non fa parte della coperta."
             DayState.FUTURE -> "Verrà elaborato quando sarà interamente trascorso a ${view.location.name}."
             DayState.PENDING -> when {
                 day?.acquisition?.isColorable == true -> "Dati pronti: manca la calibrazione della scala."

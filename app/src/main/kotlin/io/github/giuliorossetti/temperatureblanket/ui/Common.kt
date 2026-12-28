@@ -44,7 +44,7 @@ fun ActionIcon(@DrawableRes icon: Int, label: String, enabled: Boolean = true, o
 @Composable
 fun BackBar(title: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
     TopAppBar(
-        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        title = { Text(title, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = { ActionIcon(R.drawable.ic_back, "Indietro", onClick = onBack) },
         actions = actions,
     )

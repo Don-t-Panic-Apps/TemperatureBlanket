@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,7 +24,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.giuliorossetti.temperatureblanket.core.Aggregate
-import io.github.giuliorossetti.temperatureblanket.core.Palette
 import io.github.giuliorossetti.temperatureblanket.core.ScaleType
 import io.github.giuliorossetti.temperatureblanket.data.CalendarView
 import io.github.giuliorossetti.temperatureblanket.data.DayView
@@ -32,18 +32,31 @@ import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DayDetail(view: CalendarView, date: LocalDate, now: Instant, onMark: (Boolean) -> Unit, onDismiss: () -> Unit) {
+fun DayDetail(
+    view: CalendarView,
+    date: LocalDate,
+    now: Instant,
+    onMark: (Boolean) -> Unit,
+    onMarkThrough: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val sheet = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
     ModalBottomSheet(onDismiss, sheetState = sheet) {
-        DayDetailContent(view, date, now, onMark)
+        DayDetailContent(view, date, now, onMark, onMarkThrough)
     }
 }
 
 @Composable
-fun DayDetailContent(view: CalendarView, date: LocalDate, now: Instant, onMark: (Boolean) -> Unit) {
+fun DayDetailContent(
+    view: CalendarView,
+    date: LocalDate,
+    now: Instant,
+    onMark: (Boolean) -> Unit,
+    onMarkThrough: () -> Unit,
+) {
     val state = view.stateOf(date, now)
     val day = view.days[date]
     Column(
@@ -57,6 +70,9 @@ fun DayDetailContent(view: CalendarView, date: LocalDate, now: Instant, onMark: 
             Muted(Texts.explain(view, date, state, now))
         }
         if (day?.band != null || day?.marked == true) MarkButton(day.marked, day.band != null, onMark)
+        if (day?.band != null && view.rows.any { it.date < date && !it.marked }) {
+            TextButton(onMarkThrough, Modifier.fillMaxWidth()) { Text("Segna fatte tutte fino a questo giorno") }
+        }
         if (day != null) Facts(view, day)
     }
 }
@@ -66,7 +82,7 @@ private fun BandHeader(view: CalendarView, day: DayView, band: Int, value: Doubl
     val scale = view.scale ?: return
     val color = scale.definition.colors[band]
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Swatch(color, "${band + 1}", Modifier.size(64.dp))
+        YarnBall(color, "${band + 1}", Modifier.size(88.dp))
         Column {
             Text(Texts.temperature(value), style = MaterialTheme.typography.headlineMedium)
             Text("${Texts.aggregate(view.calendar.aggregate)}, fascia ${band + 1}: ${Texts.band(scale.definition, band)}")
@@ -74,7 +90,7 @@ private fun BandHeader(view: CalendarView, day: DayView, band: Int, value: Doubl
             if (scale.definition.type == ScaleType.SEASONAL_PERCENTILE && boundaries != null) {
                 Muted("In questo giorno dell'anno: ${Texts.celsiusBand(boundaries, band)}")
             }
-            Muted("Colore ${Palette.toHex(color)}")
+            HexCode(color)
         }
     }
 }

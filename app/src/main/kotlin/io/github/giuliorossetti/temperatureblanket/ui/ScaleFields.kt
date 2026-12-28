@@ -146,13 +146,13 @@ private fun BandsSection(draft: ScaleDraft, onChange: (ScaleDraft) -> Unit) = Se
     var editing by remember { mutableStateOf<Int?>(null) }
     val absolute = draft.type == ScaleType.ABSOLUTE
     Muted(
-        "Tocca un colore per cambiarlo. Ogni limite appartiene alla fascia che lo segue" +
+        "Tocca un gomitolo per cambiargli colore. Ogni limite appartiene alla fascia che lo segue" +
             if (absolute) "." else "; i percentili vanno da 0 a 100.",
     )
     AddBand("Aggiungi fascia più fredda", draft.edit(BandEditor::addBelow), onChange)
     draft.colors.forEachIndexed { index, color ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Swatch(
+            YarnBall(
                 color, "${index + 1}",
                 Modifier.size(48.dp).clickable(role = Role.Button) { editing = index }
                     .semantics { contentDescription = "Cambia il colore della fascia ${index + 1}" },
@@ -270,7 +270,7 @@ private fun ColorDialog(initial: Int, onDismiss: () -> Unit, onChoose: (Int) -> 
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     swatches.forEach { color ->
-                        Swatch(
+                        YarnBall(
                             color, if (color == parsed) "✓" else "",
                             Modifier.size(40.dp).clickable(role = Role.Button) { text = Palette.toHex(color) }
                                 .semantics { contentDescription = Palette.toHex(color) },

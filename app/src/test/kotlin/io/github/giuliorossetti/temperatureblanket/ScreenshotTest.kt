@@ -130,6 +130,13 @@ class ScreenshotTest {
         waitForText("Pisa")
         shoot("1-elenco")
         compose.onNodeWithText("Pisa").performClick()
+        waitForText("Ultime righe")
+        shoot("2-coperta")
+        // La riga più vecchia non ancora fatta è la prossima; segnarla fa avanzare il lavoro.
+        waitForText("Giovedì 1 gennaio 2026")
+        compose.onNodeWithText("Segna come fatta").performScrollTo().performClick()
+        waitForText("Venerdì 2 gennaio 2026")
+        compose.onNodeWithText("Calendario").performClick()
         waitForText("Dicembre 2026")
         shoot("2-calendario-assoluto")
         compose.onNodeWithContentDescription("Mese precedente").performClick()
@@ -140,8 +147,30 @@ class ScreenshotTest {
     fun `calendario percentile`() {
         seed(ScaleDefinition.percentilePreset.copy(historyYears = 5))
         show(1)
+        waitForText("Ultime righe")
+        compose.onNodeWithText("Calendario").performClick()
         waitForText("Dicembre 2026")
         shoot("3-calendario-percentile")
+    }
+
+    @Test
+    fun `gomitoli stimati e coperta immaginata`() {
+        val id = seed(ScaleDefinition.absolutePreset)
+        runBlocking { container.engine.prepareEstimate(id) }
+        show(id)
+        waitForText("Immagina il resto")
+        compose.onNodeWithText("Immagina il resto").performScrollTo().performClick()
+        waitForText("I giorni mancanti hanno i colori del 2025.")
+        shoot("2b-coperta-immaginata")
+        compose.onNodeWithText("Gomitoli").performClick()
+        waitForText("Quanto la vuoi grande?")
+        waitForText("Condividi la lista")
+        shoot("10-gomitoli")
+        compose.onNodeWithText("Matrimoniale").performScrollTo().performClick()
+        compose.waitUntil(10_000) {
+            runBlocking { container.repository.observe(id).first()!!.blanket.widthCm == 220 }
+        }
+        compose.onNodeWithText("Condividi la lista").performScrollTo().assertIsEnabled()
     }
 
     @Test
@@ -149,6 +178,8 @@ class ScreenshotTest {
     fun `schermo stretto e caratteri grandi`() {
         seed(ScaleDefinition.percentilePreset.copy(historyYears = 5))
         show(1)
+        waitForText("Ultime righe")
+        compose.onNodeWithText("Calendario").performClick()
         waitForText("Dicembre 2026")
         shoot("9-stretto")
     }
@@ -158,6 +189,8 @@ class ScreenshotTest {
     fun `calendario scuro`() {
         seed(ScaleDefinition.absolutePreset)
         show(1)
+        waitForText("Ultime righe")
+        compose.onNodeWithText("Calendario").performClick()
         waitForText("Dicembre 2026")
         shoot("4-calendario-scuro")
     }
@@ -168,7 +201,7 @@ class ScreenshotTest {
         val view = runBlocking { container.repository.observe(id).first()!! }
         compose.setContent {
             BlanketTheme {
-                androidx.compose.material3.Surface { DayDetailContent(view, LocalDate.of(2026, 12, 21), clock.now) {} }
+                androidx.compose.material3.Surface { DayDetailContent(view, LocalDate.of(2026, 12, 21), clock.now, {}, {}) }
             }
         }
         shoot("5-dettaglio")
@@ -177,9 +210,9 @@ class ScreenshotTest {
     @Test
     fun `creazione di un calendario`() {
         show()
-        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Nuovo calendario")).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Nuova coperta")).fetchSemanticsNodes().isNotEmpty() }
         shoot("0-vuoto")
-        compose.onNodeWithText("Nuovo calendario").performClick()
+        compose.onNodeWithText("Nuova coperta").performClick()
         compose.onNode(hasText("Città") and hasSetTextAction()).performTextInput("Pisa")
         compose.onNodeWithText("Cerca").performClick()
         waitForText("Toscana, Italia")
@@ -196,14 +229,14 @@ class ScreenshotTest {
         compose.onNodeWithText("Togli fascia").performClick()
         waitForText("7 fasce")
         shoot("6b-creazione-fasce")
-        compose.onNodeWithText("Crea calendario").performScrollTo().assertIsEnabled()
+        compose.onNodeWithText("Avvia la coperta").performScrollTo().assertIsEnabled()
     }
 
     @Test
     fun `scala proposta e anteprima`() {
         val id = seed(ScaleDefinition.absolutePreset)
         show(id)
-        waitForText("Dicembre 2026")
+        waitForText("Ultime righe")
         compose.onNodeWithContentDescription("Altre azioni").performClick()
         compose.onNodeWithText("Modifica scala").performClick()
         waitForText("9 fasce")
@@ -213,6 +246,6 @@ class ScreenshotTest {
         waitForText("Applica la scala")
         shoot("8-anteprima")
         compose.onNodeWithText("Applica la scala").performClick()
-        waitForText("Dicembre 2026")
+        waitForText("Ultime righe")
     }
 }
