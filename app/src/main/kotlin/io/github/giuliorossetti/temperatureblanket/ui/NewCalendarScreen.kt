@@ -21,7 +21,6 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -277,11 +276,10 @@ private fun LocationSection(model: NewCalendarViewModel, onUseDevice: () -> Unit
     if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     model.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     model.results.forEach { result ->
-        ListItem(
-            headlineContent = { Text(result.name) },
-            supportingContent = { Text(listOfNotNull(result.area, result.country).joinToString(", ")) },
-            modifier = Modifier.clickable { model.choose(result) },
-        )
+        Column(Modifier.fillMaxWidth().clickable { model.choose(result) }.padding(vertical = 12.dp)) {
+            Text(result.name, style = MaterialTheme.typography.bodyLarge)
+            Muted(listOfNotNull(result.area, result.country).joinToString(", "))
+        }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onUseDevice) { Text("Usa la mia posizione") }

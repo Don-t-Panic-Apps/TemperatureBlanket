@@ -6,7 +6,10 @@ plugins {
 
 android {
     namespace = "io.github.giuliorossetti.temperatureblanket"
-    compileSdk = 37
+    // Compose 1.13 richiede le API della revisione 37.1.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "io.github.giuliorossetti.temperatureblanket"
@@ -40,7 +43,6 @@ android {
     lint {
         // Versioni nuove uscite dopo una build non devono far fallire la CI.
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
-        textReport = true
     }
 }
 
