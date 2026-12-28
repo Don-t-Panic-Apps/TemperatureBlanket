@@ -1,6 +1,5 @@
 package io.github.giuliorossetti.temperatureblanket.ui
 
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.giuliorossetti.temperatureblanket.AppContainer
@@ -48,6 +50,7 @@ import io.github.giuliorossetti.temperatureblanket.core.LineMatch
 import io.github.giuliorossetti.temperatureblanket.core.ShadeMatch
 import io.github.giuliorossetti.temperatureblanket.data.CalendarView
 import io.github.giuliorossetti.temperatureblanket.data.YarnShadeEntity
+import kotlinx.coroutines.launch
 
 /** Pagine di vendita. Nessun collegamento è affiliato. */
 object Shops {
@@ -63,7 +66,7 @@ object Shops {
 
     /** Ricerca fra i negozi: copre tutti i filati senza dipendere da un rivenditore. */
     fun search(line: String, shade: String? = null): String =
-        Uri.parse("https://www.google.com/search").buildUpon()
+        "https://www.google.com/search".toUri().buildUpon()
             .appendQueryParameter("tbm", "shop").appendQueryParameter("hl", "it").appendQueryParameter("gl", "it")
             .appendQueryParameter("q", listOfNotNull(line, shade).joinToString(" ")).build().toString()
 }
@@ -82,12 +85,15 @@ fun ShadesScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit) 
     val current by model.view.collectAsStateWithLifecycle()
     val lines by model.lines.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
+    val list = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<YarnShadeEntity?>(null) }
 
     Scaffold(topBar = { BackBar("Tinte in commercio", onBack) }) { padding ->
         val view = current ?: return@Scaffold
         LazyColumn(
             Modifier.padding(padding).imePadding(),
+            state = list,
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
@@ -109,7 +115,13 @@ fun ShadesScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit) 
             when {
                 found == null -> item { Muted("Confronto le cartelle colori.") }
                 found.isEmpty() -> item { Muted("Nessun filato di questo spessore. Prova un altro nome, o un altro spessore in Gomitoli.") }
-                else -> items(found, key = { it.line.fullName }) { LineRow(it, view) { model.useLine(it) } }
+                else -> items(found, key = { it.line.fullName }) { match ->
+                    LineRow(match, view) {
+                        model.useLine(match)
+                        // Il filato scelto compare in cima: ci si va, altrimenti sembrerebbe non essere successo nulla.
+                        scope.launch { list.scrollToItem(0) }
+                    }
+                 }
             }
             item(key = "credits") {
                 Muted(

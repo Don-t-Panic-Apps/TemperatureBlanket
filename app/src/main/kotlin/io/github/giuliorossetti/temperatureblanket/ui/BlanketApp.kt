@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import io.github.giuliorossetti.temperatureblanket.AppContainer
 
@@ -17,11 +18,15 @@ import io.github.giuliorossetti.temperatureblanket.AppContainer
 @Composable
 fun BlanketApp(container: AppContainer, requestedCalendar: Long?, onRequestHandled: () -> Unit) {
     var stack by rememberSaveable { mutableStateOf<List<String>>(arrayListOf("home")) }
+    val holder = rememberSaveableStateHolder()
     fun open(route: String) {
         stack = ArrayList(stack + route)
     }
     fun back() {
-        if (stack.size > 1) stack = ArrayList(stack.dropLast(1))
+        if (stack.size > 1) {
+            holder.removeState(stack.last())
+            stack = ArrayList(stack.dropLast(1))
+        }
     }
 
     LaunchedEffect(requestedCalendar) {
@@ -34,19 +39,22 @@ fun BlanketApp(container: AppContainer, requestedCalendar: Long?, onRequestHandl
 
     val route = stack.last()
     val id = route.split('/').getOrNull(1)?.toLongOrNull()
-    when {
-        route.startsWith("new/") -> NewCalendarScreen(
-            container,
-            key = route,
-            onBack = ::back,
-            onCreated = { stack = arrayListOf("home", "calendar/$it") },
-        )
-        route.startsWith("calendar/") && id != null -> CalendarScreen(
-            container, id, onBack = ::back, onEditScale = { open("scale/$id/${System.nanoTime()}") },
-            onShades = { open("shades/$id") },
-        )
-        route.startsWith("shades/") && id != null -> ShadesScreen(container, id, onBack = ::back)
-        route.startsWith("scale/") && id != null -> ScaleScreen(container, id, key = route, onBack = ::back)
-        else -> HomeScreen(container, onOpen = { open("calendar/$it") }, onNew = { open("new/${System.nanoTime()}") })
+    // Tornando indietro ogni schermata ritrova scheda, scorrimento e testo com'erano.
+    holder.SaveableStateProvider(route) {
+        when {
+            route.startsWith("new/") -> NewCalendarScreen(
+                container,
+                key = route,
+                onBack = ::back,
+                onCreated = { stack = arrayListOf("home", "calendar/$it") },
+            )
+            route.startsWith("calendar/") && id != null -> CalendarScreen(
+                container, id, onBack = ::back, onEditScale = { open("scale/$id/${System.nanoTime()}") },
+                onShades = { open("shades/$id") },
+            )
+            route.startsWith("shades/") && id != null -> ShadesScreen(container, id, onBack = ::back)
+            route.startsWith("scale/") && id != null -> ScaleScreen(container, id, key = route, onBack = ::back)
+            else -> HomeScreen(container, onOpen = { open("calendar/$it") }, onNew = { open("new/${System.nanoTime()}") })
+        }
     }
 }
