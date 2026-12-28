@@ -1,0 +1,94 @@
+package io.github.giuliorossetti.temperatureblanket
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationManager
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.ListenableWorker.Result
+import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.testing.WorkManagerTestInitHelper
+import io.github.giuliorossetti.temperatureblanket.api.WeatherException
+import io.github.giuliorossetti.temperatureblanket.core.Aggregate
+import io.github.giuliorossetti.temperatureblanket.core.DateRange
+import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
+import io.github.giuliorossetti.temperatureblanket.sync.SyncWorker
+import java.time.Instant
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+
+@RunWith(AndroidJUnit4::class)
+class SyncWorkerTest {
+    private val app = ApplicationProvider.getApplicationContext<BlanketApplication>()
+    private val clock = MutableClock(Instant.parse("2026-12-28T12:00:00Z"))
+    private val api = FakeWeather(clock)
+    private val db = inMemoryDatabase()
+    private val manager = app.getSystemService(NotificationManager::class.java)
+
+    @Before
+    fun setUp() {
+        WorkManagerTestInitHelper.initializeTestWorkManager(app)
+        app.container = AppContainer(app, db, api, clock)
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    @After
+    fun tearDown() = db.close()
+
+    private suspend fun create() = app.container.repository.create(
+        FakeWeather.PISA, DateRange(LocalDate.of(2026, 12, 1), LocalDate.of(2027, 1, 31)),
+        Aggregate.MEAN, ScaleDefinition.absolutePreset,
+    )
+
+    private suspend fun work() = TestListenableWorkerBuilder<SyncWorker>(app).build().doWork()
+
+    private fun takeTexts() = shadowOf(manager).allNotifications
+        .map { it.extras.getCharSequence(Notification.EXTRA_TEXT).toString() }.also { manager.cancelAll() }
+
+    @Test
+    fun `una notifica riepilogativa al primo carico poi una sola per giorno`() = runBlocking {
+        create()
+        assertEquals(Result.success(), work())
+        assertTrue(takeTexts().single().startsWith("27 nuovi giorni colorati"))
+
+        work()
+        assertEquals(emptyList<String>(), takeTexts())
+
+        clock.advanceDays(1)
+        work()
+        assertEquals("28 dic 2026: 8,0 °C, fascia 5–10 °C", takeTexts().single())
+
+        // Arriva il consolidato del 28: colore eventualmente rivisto, nessuna seconda notifica per quel giorno.
+        clock.advanceDays(1)
+        work()
+        assertTrue(takeTexts().single().startsWith("29 dic 2026"))
+    }
+
+    @Test
+    fun `senza permesso l'app aggiorna comunque e segnala al suo interno`() = runBlocking {
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val id = create()
+        assertEquals(Result.success(), work())
+        assertEquals(emptyList<String>(), takeTexts())
+        assertEquals(27, app.container.repository.observe(id).first()!!.unseen.size)
+        app.container.repository.markSeen(id)
+        assertEquals(0, app.container.repository.observe(id).first()!!.unseen.size)
+    }
+
+    @Test
+    fun `gli errori temporanei chiedono un nuovo tentativo e quelli permanenti no`() = runBlocking {
+        create()
+        api.failure = WeatherException("Servizio non disponibile.", transient = true)
+        assertEquals(Result.retry(), work())
+        api.failure = WeatherException("Richiesta rifiutata.", transient = false)
+        assertEquals(Result.success(), work())
+    }
+}
