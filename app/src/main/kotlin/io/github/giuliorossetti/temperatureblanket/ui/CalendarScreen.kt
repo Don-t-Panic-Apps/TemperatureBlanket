@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -285,6 +286,8 @@ private fun Month(view: CalendarView, now: Instant, onSelect: (LocalDate) -> Uni
 @Composable
 private fun MonthGrid(month: YearMonth, view: CalendarView, today: LocalDate, now: Instant, onSelect: (LocalDate) -> Unit) {
     val offset = month.atDay(1).dayOfWeek.value - 1
+    // Con caratteri grandi le celle si allungano, così numero, fascia e marcatura non si sovrappongono.
+    val cell = Modifier.aspectRatio(1f / LocalDensity.current.fontScale.coerceIn(1f, 2f))
     // Sempre sei settimane: l'altezza non cambia sfogliando i mesi.
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for (week in 0 until 6) {
@@ -293,9 +296,9 @@ private fun MonthGrid(month: YearMonth, view: CalendarView, today: LocalDate, no
                     val day = week * 7 + weekday - offset + 1
                     if (day in 1..month.lengthOfMonth()) {
                         val date = month.atDay(day)
-                        DayCell(view, date, view.stateOf(date, now), date == today, Modifier.weight(1f)) { onSelect(date) }
+                        DayCell(view, date, view.stateOf(date, now), date == today, Modifier.weight(1f).then(cell)) { onSelect(date) }
                     } else {
-                        Spacer(Modifier.weight(1f).aspectRatio(1f))
+                        Spacer(Modifier.weight(1f).then(cell))
                     }
                 }
             }
@@ -343,7 +346,7 @@ private fun DayCell(
         if (day?.marked == true) append(". Marcato")
     }
     Box(
-        modifier.aspectRatio(1f).clip(shape).background(background)
+        modifier.clip(shape).background(background)
             .drawBehind {
                 if (state != DayState.INCOMPLETE) return@drawBehind
                 val step = 8.dp.toPx()

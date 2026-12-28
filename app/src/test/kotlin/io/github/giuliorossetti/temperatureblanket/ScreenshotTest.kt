@@ -100,10 +100,17 @@ class ScreenshotTest {
         val cut = nodes.fetchSemanticsNodes().mapNotNull { node ->
             val layouts = mutableListOf<TextLayoutResult>()
             node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
-            val layout = layouts.firstOrNull { it.hasVisualOverflow } ?: return@mapNotNull null
+            val layout = layouts.firstOrNull(::isCut) ?: return@mapNotNull null
             "${layout.layoutInput.text}: spazio ${layout.size}, testo ${layout.multiParagraph.width}x${layout.multiParagraph.height}"
         }
         assertEquals("$screen: testi tagliati", emptyList<String>(), cut)
+    }
+
+    /** Si confrontano le righe effettive: la larghezza del paragrafo è quella massima concessa. */
+    private fun isCut(layout: TextLayoutResult): Boolean {
+        val lines = 0 until layout.lineCount
+        return lines.any { layout.getLineRight(it) > layout.size.width + 1 || layout.isLineEllipsized(it) } ||
+            layout.multiParagraph.height > layout.size.height + 1
     }
 
     private fun waitForText(text: String) = compose.waitUntil(10_000) {
