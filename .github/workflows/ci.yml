@@ -22,5 +22,19 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v5
-      - name: Test della logica di dominio
-        run: ./gradlew :core:test --stacktrace
+      - name: Compila, prova e analizza
+        run: ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease --stacktrace --continue
+      - name: Pubblica l'APK di debug
+        uses: actions/upload-artifact@v5
+        with:
+          name: temperature-blanket-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Pubblica schermate e rapporti
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: schermate-e-rapporti
+          path: |
+            app/build/screenshots
+            app/build/reports
+            core/build/reports
