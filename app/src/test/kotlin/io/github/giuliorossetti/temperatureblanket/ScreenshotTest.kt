@@ -106,10 +106,10 @@ class ScreenshotTest {
         assertEquals("$screen: testi tagliati", emptyList<String>(), cut)
     }
 
-    /** Si confrontano le righe effettive: la larghezza del paragrafo è quella massima concessa. */
+    /** Si misura ogni riga: la larghezza del paragrafo è quella massima concessa, non quella occupata. */
     private fun isCut(layout: TextLayoutResult): Boolean {
         val lines = 0 until layout.lineCount
-        return lines.any { layout.getLineRight(it) > layout.size.width + 1 || layout.isLineEllipsized(it) } ||
+        return lines.any { layout.getLineRight(it) - layout.getLineLeft(it) > layout.size.width + 1 || layout.isLineEllipsized(it) } ||
             layout.multiParagraph.height > layout.size.height + 1
     }
 
