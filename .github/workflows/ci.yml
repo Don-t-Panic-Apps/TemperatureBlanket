@@ -3,6 +3,7 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,7 +24,14 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v5
       - name: Compila, prova e analizza
-        run: ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease --stacktrace --continue
+        run: ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --continue
+      - name: Compila la release con R8
+        # Lenta: basta sulle versioni destinate a main e sulle richieste manuali.
+        if: github.ref == 'refs/heads/main' || github.event_name != 'push'
+        run: ./gradlew :app:assembleRelease
+      - name: Mostra gli avvisi di lint
+        if: always()
+        run: find app/build -name 'lint-results*.txt' -exec cat {} +
       - name: Pubblica l'APK di debug
         uses: actions/upload-artifact@v5
         with:
