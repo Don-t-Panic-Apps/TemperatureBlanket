@@ -192,8 +192,8 @@ class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
         if (location == null) {
             message = t("Non riesco a capire dove sei. Prova vicino a una finestra, oppure cerca la tua città.", "I can't work out where you are. Try near a window, or search for your town.")
         } else {
-            val lat = round(location.latitude)
-            val lon = round(location.longitude)
+            val lat = blur(location.latitude)
+            val lon = blur(location.longitude)
             choose(Place(t("La mia posizione", "My place"), null, null, lat, lon, zoneHere(lat, lon)))
         }
     }
@@ -209,6 +209,12 @@ class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
         message = t("Non ho il permesso di vedere dove sei. Puoi darmelo dalle impostazioni, oppure cercare la tua città.", "I don't have permission to see where you are. You can grant it in settings, or search for your town.")
         remedy = Settings.ACTION_APPLICATION_DETAILS_SETTINGS
     }
+
+    /**
+     * La posizione del telefono non esce mai precisa: si arrotonda a 0,03 gradi, un riquadro di alcuni chilometri
+     * quadrati. Al meteo basta, e nessuno riceve l'indirizzo di casa.
+     */
+    private fun blur(value: Double) = round(Math.round(value / BLUR_DEGREES) * BLUR_DEGREES)
 
     /** Quattro decimali: circa dieci metri, ben oltre la risoluzione dei dati. */
     private fun round(value: Double) = BigDecimal(value).setScale(4, RoundingMode.HALF_UP).toDouble()
@@ -242,6 +248,7 @@ class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
     }
 }
 
+private const val BLUR_DEGREES = 0.03
 private const val LAST_STEP = 3
 private val questions get() = listOf(t("Che cielo guardiamo?", "Which sky shall we watch?"), t("Quale tempo racconta?", "What time will it tell?"), t("Che cosa ne facciamo?", "What shall we make?"), t("Di che colori la vuoi?", "Which colours would you like?"))
 

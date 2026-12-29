@@ -142,6 +142,12 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, onLanguageChange
                     Muted(t("Arriva solo se c'è qualcosa da lavorare, più o meno a quell'ora.", "It only comes when there's something to work on, around that time."))
                 }
             }
+            Tucked(t("La tua privacy", "Your privacy")) {
+                Text(t("Lavori, note e foto restano sul telefono. Non c'è un account, non c'è pubblicità e nessuno conta che cosa fai nell'app.", "Projects, notes and photos stay on your phone. There's no account, no ads, and nobody tracks what you do in the app."))
+                Text(t("Per sapere che tempo ha fatto, l'app manda a Open-Meteo le coordinate del posto scelto e le date. Se cerchi una città, manda anche quello che scrivi. Se usi «Sono qui adesso», la posizione viene prima arrotondata a qualche chilometro.", "To find out what the weather did, the app sends Open-Meteo the coordinates of the place you chose and the dates. If you search for a town, it sends what you type too. If you use “I'm here now”, your location is first rounded to a few kilometres."))
+                Text(t("Come ogni servizio in rete, Open-Meteo vede l'indirizzo internet da cui arriva la richiesta. I negozi si aprono nel browser, solo quando li tocchi.", "Like any online service, Open-Meteo sees the internet address the request comes from. Shops open in your browser, only when you tap them."))
+                Text(t("Se nel telefono è attivo il backup di Google, una copia dei lavori, senza foto, finisce nel tuo account Google. Per cancellare tutto basta eliminare i lavori o togliere l'app; il backup si gestisce dalle impostazioni del telefono.", "If Google backup is on, a copy of your projects, without photos, goes to your own Google account. To erase everything, delete your projects or remove the app; you manage the backup in your phone's settings."))
+            }
             Section(t("In che lingua parliamo?", "Which language shall we speak?")) {
                 val context = LocalContext.current
                 Choices(

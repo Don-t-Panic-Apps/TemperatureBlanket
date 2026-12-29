@@ -1,9 +1,13 @@
 package io.github.giuliorossetti.temperatureblanket
 
+import android.Manifest
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.location.Location
+import android.location.LocationManager
+import android.os.SystemClock
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -40,6 +44,7 @@ import io.github.giuliorossetti.temperatureblanket.ui.BlanketApp
 import io.github.giuliorossetti.temperatureblanket.ui.BlanketTheme
 import io.github.giuliorossetti.temperatureblanket.ui.DayDetailContent
 import io.github.giuliorossetti.temperatureblanket.ui.Exporter
+import io.github.giuliorossetti.temperatureblanket.ui.NewCalendarViewModel
 import io.github.giuliorossetti.temperatureblanket.ui.Texts
 import io.github.giuliorossetti.temperatureblanket.ui.shoppingList
 import io.github.giuliorossetti.temperatureblanket.widget.BlanketWidget
@@ -60,6 +65,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -109,7 +115,9 @@ class ScreenshotTest {
         assertNoTruncatedText(name)
         val file = File("build/screenshots/$name.png").apply { parentFile!!.mkdirs() }
         val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        // Il Play Store vuole immagini senza trasparenza.
+        val opaque = bitmap.copy(Bitmap.Config.ARGB_8888, true).apply { setHasAlpha(false) }
+        file.outputStream().use { opaque.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     /** Nessun testo deve risultare tagliato, neppure sullo schermo stretto con caratteri grandi. */
@@ -439,11 +447,11 @@ class ScreenshotTest {
     }
 
     @Test
-    @Config(qualifiers = "it-rIT-w400dp-h840dp-xhdpi")
+    @Config(qualifiers = "it-rIT-w432dp-h768dp-400dpi")
     fun `schermate italiane per il sito`() = siteScreens("it")
 
     @Test
-    @Config(qualifiers = "en-rGB-w400dp-h840dp-xhdpi")
+    @Config(qualifiers = "en-rGB-w432dp-h768dp-400dpi")
     fun `schermate inglesi per il sito`() = siteScreens("en")
 
     /** Le immagini mostrate dal sito: vengono dall'app vera, così non invecchiano. */
@@ -500,6 +508,27 @@ class ScreenshotTest {
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(t("Usa ", "Use "), substring = true)).fetchSemanticsNodes().isNotEmpty() }
         save("lana")
         assertTrue(runBlocking { container.repository.observe(id).first()!! }.rows.size > 350)
+    }
+
+    @Test
+    fun `la posizione del telefono si arrotonda prima di partire`() {
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        val manager = app.getSystemService(LocationManager::class.java)
+        shadowOf(manager).setLocationEnabled(true)
+        shadowOf(manager).simulateLocation(
+            Location(LocationManager.GPS_PROVIDER).apply {
+                latitude = 43.71234
+                longitude = 10.40567
+                accuracy = 5f
+                time = System.currentTimeMillis()
+                elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+            },
+        )
+        val model = NewCalendarViewModel(container)
+        model.useDevice()
+        compose.waitUntil(10_000) { model.place != null }
+        assertEquals(43.71, model.place!!.latitude, 1e-9)
+        assertEquals(10.41, model.place!!.longitude, 1e-9)
     }
 
     @Test

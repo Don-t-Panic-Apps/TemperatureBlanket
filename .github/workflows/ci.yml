@@ -43,7 +43,7 @@ jobs:
           SIGNING_keyAlias: temperature-blanket
           SIGNING_keyPassword: ${{ secrets.SIGNING_PASSWORD }}
         # Senza cache di configurazione: conserverebbe le password su disco.
-        run: ./gradlew :app:assembleRelease --no-configuration-cache
+        run: ./gradlew :app:assembleRelease :app:bundleRelease --no-configuration-cache
       - name: Pubblica l'APK firmato
         if: steps.key.outputs.found == 'true'
         uses: actions/upload-artifact@v5
@@ -53,12 +53,36 @@ jobs:
       - name: Compila la release con R8
         # Lenta: senza chiave basta sulle versioni destinate a main e sulle richieste manuali.
         if: steps.key.outputs.found != 'true' && (github.ref == 'refs/heads/main' || github.event_name != 'push' || contains(github.event.head_commit.message, '[release]'))
-        run: ./gradlew :app:assembleRelease
+        run: ./gradlew :app:assembleRelease :app:bundleRelease
       - name: Prepara il sito
         # Schermate dall'app vera; il pulsante per scaricare compare solo con l'app firmata.
         run: |
           app=app/build/outputs/apk/release/app-release.apk
           python3 sito/genera.py --schermate app/build/screenshots/sito $([ -f "$app" ] && echo "--app $app")
+      - name: Prepara il materiale per il Play Store
+        # Il pacchetto si aggiunge solo se è firmato.
+        env:
+          SIGNED: ${{ steps.key.outputs.found }}
+        run: |
+          mkdir -p play-store
+          cp -r fastlane/metadata/android/. docs/play-store.md play-store/
+          for pair in it:it-IT en:en-GB; do
+            folder="play-store/${pair#*:}/images/phoneScreenshots"
+            mkdir -p "$folder"
+            n=1
+            for screen in coperta lavoro cestino lana diario modelli; do
+              cp "app/build/screenshots/sito/${pair%%:*}/$screen.png" "$folder/$n-$screen.png"
+              n=$((n + 1))
+            done
+          done
+          if [ "$SIGNED" = true ]; then cp app/build/outputs/bundle/release/app-release.aab play-store/temperature-blanket.aab; fi
+          file play-store/*/images/*.png play-store/*/images/phoneScreenshots/*.png
+          ls -l app/build/outputs/bundle/release 2>/dev/null || true
+      - name: Conserva il materiale per il Play Store
+        uses: actions/upload-artifact@v5
+        with:
+          name: play-store
+          path: play-store
       - name: Conserva il sito per guardarlo
         uses: actions/upload-artifact@v5
         with:

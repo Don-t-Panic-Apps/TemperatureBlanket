@@ -1,5 +1,43 @@
 """Testi del sito, nelle stesse lingue dell'app."""
 
+# Titolo e capoversi. Google Play chiede questa pagina: va aggiornata insieme all'app.
+PRIVACY_IT = [
+    ("", ["Aggiornata il 29 dicembre 2026. Vale per l'app Android Temperature Blanket, di Giulio Rossetti, e per questo sito."]),
+    ("Che cosa resta sul telefono", ["Lavori, colori, righe fatte, lana, note, foto e impostazioni restano nello spazio privato dell'app. Non c'è un account, non c'è pubblicità e non ci sono strumenti che contano che cosa fai. Io non ricevo nulla di tutto questo."]),
+    ("Che cosa parte, e verso chi", [
+        "Per avere le temperature l'app chiama Open-Meteo, un servizio meteo svizzero. Riceve le coordinate del posto che hai scelto e le date da colorare. Se cerchi una città riceve anche il testo che scrivi. Le richieste viaggiano cifrate.",
+        "Come ogni servizio in rete, Open-Meteo vede l'indirizzo internet da cui arriva la richiesta. Come lo tratta è spiegato nelle <a href=\"https://open-meteo.com/en/terms\">sue condizioni</a>.",
+    ]),
+    ("La posizione", ["L'app la chiede solo se tocchi «Sono qui adesso», la legge una volta e mai mentre non la usi. Prima di usarla la arrotonda a un riquadro di alcuni chilometri quadrati: la posizione precisa non lascia il telefono. Puoi farne a meno e cercare una città."]),
+    ("I negozi", ["Le pagine dei filati si aprono nel tuo browser, solo quando le tocchi. Da lì valgono le regole di quei siti."]),
+    ("Le copie", [
+        "Se nel telefono è attivo il backup di Google, una copia dei lavori, senza foto, viene salvata nel tuo account Google. Non ho modo di vederla.",
+        "La copia di sicurezza che salvi dalle impostazioni contiene anche note e foto: va dove decidi tu.",
+    ]),
+    ("Cancellare tutto", ["Elimina i lavori dall'app, oppure togli l'app dal telefono. Il backup di Google si cancella dalle impostazioni del telefono."]),
+    ("Bambini", ["L'app non è pensata per i bambini e non raccoglie dati su di loro."]),
+    ("Questo sito", ["Non usa cookie e non misura le visite. È ospitato da GitHub, che può registrare l'indirizzo internet di chi lo apre, come spiega nella <a href=\"https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement\">sua informativa</a>."]),
+    ("Domande", ["Scrivimi all'indirizzo indicato nella pagina dell'app sul Play Store. Se qualcosa cambia, aggiorno questa pagina e la sua data."]),
+]
+PRIVACY_EN = [
+    ("", ["Updated on 29 December 2026. It covers the Android app Temperature Blanket, by Giulio Rossetti, and this website."]),
+    ("What stays on your phone", ["Projects, colours, finished rows, yarn, notes, photos and settings stay in the app's private storage. There's no account, no advertising, and nothing that tracks what you do. I don't receive any of it."]),
+    ("What is sent, and to whom", [
+        "To get the temperatures, the app calls Open-Meteo, a Swiss weather service. It receives the coordinates of the place you chose and the dates to colour. If you search for a town, it also receives what you type. Requests are encrypted on their way.",
+        "Like any online service, Open-Meteo sees the internet address each request comes from. <a href=\"https://open-meteo.com/en/terms\">Its terms</a> explain how it handles that.",
+    ]),
+    ("Your location", ["The app asks for it only if you tap “I'm here now”, reads it once, and never while you're not using the app. Before using it, the app rounds it to an area of several square kilometres: your precise location never leaves the phone. You can skip it and search for a town."]),
+    ("The shops", ["Yarn pages open in your browser, only when you tap them. From there, those sites' own rules apply."]),
+    ("Copies", [
+        "If Google backup is on, a copy of your projects, without photos, is saved to your own Google account. I have no way of seeing it.",
+        "The safety copy you save from the settings also contains notes and photos: it goes where you decide.",
+    ]),
+    ("Erasing everything", ["Delete your projects in the app, or remove the app from your phone. You can delete the Google backup in your phone's settings."]),
+    ("Children", ["The app isn't aimed at children and doesn't collect data about them."]),
+    ("This website", ["It uses no cookies and doesn't measure visits. It is hosted by GitHub, which may log the internet address of whoever opens it, as <a href=\"https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement\">its privacy statement</a> explains."]),
+    ("Questions", ["Write to me at the address shown on the app's page in the Play Store. If anything changes, I'll update this page and its date."]),
+]
+
 IT = dict(
     lang="it", other="en", other_name="English", other_href="../", base="../", path="it/",
     title="Temperature Blanket, un anno di tempo da tenere sulle ginocchia",
@@ -46,12 +84,15 @@ IT = dict(
     faq=[
         ("Costa qualcosa?", "No. Non c'è pubblicità e non devi registrarti."),
         ("E se ho l'iPhone?", "Per ora no, funziona solo su Android."),
-        ("Che cosa sapete di me?", "Niente. Lavori, note e foto restano sul tuo telefono. L'app usa internet per chiedere il meteo del posto che hai scelto e per aprire i negozi, quando lo vuoi tu."),
+        ("Che cosa sapete di me?", "Lavori, note e foto restano sul tuo telefono, e nessuno conta che cosa fai nell'app. Per avere le temperature, al servizio meteo arrivano le coordinate del posto scelto. In fondo alla pagina trovi i dettagli."),
         ("Posso cominciare a metà anno?", "Sì. I giorni già passati li trovi colorati, e li recuperi con calma."),
         ("I colori sullo schermo sono quelli veri?", "Ci somigliano molto, ma ogni schermo è diverso. Prima di comprare tanta lana guarda la cartella colori del produttore."),
     ],
     end_title="Il primo colore è già pronto",
     credits='Il meteo viene da <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), con dati ERA5 di Copernicus Climate Change Service / ECMWF. Le tinte dei filati vengono da <a href="https://temperature-blanket.com">temperature-blanket.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Nomi e marchi dei filati sono dei rispettivi produttori, che non hanno legami con questa app.',
+    privacy_link="Privacy", back="Torna alla pagina dell'app",
+    privacy_title="La tua privacy",
+    privacy=PRIVACY_IT,
     made="Fatta da Giulio Rossetti, un punto alla volta.",
 )
 
@@ -101,11 +142,14 @@ EN = dict(
     faq=[
         ("Does it cost anything?", "No. There are no ads and you don't need to sign up."),
         ("What if I have an iPhone?", "Not for now, it only works on Android."),
-        ("What do you know about me?", "Nothing. Projects, notes and photos stay on your phone. The app goes online to ask about the weather in the place you chose, and to open the shops when you want it to."),
+        ("What do you know about me?", "Projects, notes and photos stay on your phone, and nobody tracks what you do in the app. To get the temperatures, the weather service receives the coordinates of the place you chose. You'll find the details at the bottom of the page."),
         ("Can I start halfway through the year?", "Yes. The days that have passed are already coloured in, and you can catch up at your own pace."),
         ("Are the colours on screen the real ones?", "They're very close, but every screen is different. Before you buy a lot of yarn, check the maker's shade card."),
     ],
     end_title="Your first colour is ready",
     credits='Weather by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), with ERA5 data from Copernicus Climate Change Service / ECMWF. Yarn shades from <a href="https://temperature-blanket.com">temperature-blanket.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Yarn names and brands belong to their makers, who have no connection with this app.',
+    privacy_link="Privacy", back="Back to the app's page",
+    privacy_title="Your privacy",
+    privacy=PRIVACY_EN,
     made="Made by Giulio Rossetti, one stitch at a time.",
 )

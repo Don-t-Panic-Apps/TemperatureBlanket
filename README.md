@@ -73,6 +73,10 @@ La CI (`.github/workflows/ci.yml`) esegue test, lint e build a ogni push e pubbl
 
 Per attivarlo: **Settings > Pages > Source: GitHub Actions**. Con un repository privato serve un piano GitHub a pagamento; il sito resta comunque visibile a tutti.
 
+## Play Store
+
+Testi, immagini, risposte ai moduli e ordine dei passi sono in [`docs/play-store.md`](docs/play-store.md). La CI raccoglie tutto nell'artefatto `play-store`.
+
 ## Architettura
 
 | Parte | Contenuto |

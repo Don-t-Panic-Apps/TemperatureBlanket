@@ -17,7 +17,7 @@ ROOT = HERE.parent
 APP = "temperature-blanket.apk"
 
 
-def page(t, mb):
+def page(t, mb, template="modello.html"):
     e = html.escape
     button = (
         f'<a class="button" href="{t["base"]}{APP}" download>{e(t["download"])}</a>\n<p class="note">{e(t["size"].format(mb=mb))}</p>'
@@ -25,7 +25,7 @@ def page(t, mb):
     )
 
     def phone(name, alt, lazy=True):
-        return (f'<img class="phone" src="{t["base"]}img/{t["lang"]}/{name}.png" width="800" height="1680" alt="{e(alt)}"'
+        return (f'<img class="phone" src="{t["base"]}img/{t["lang"]}/{name}.png" width="1080" height="1920" alt="{e(alt)}"'
                 + (' loading="lazy">' if lazy else ">"))
 
     values = {k: e(v) for k, v in t.items() if isinstance(v, str) and k not in ("credits",)}
@@ -38,9 +38,10 @@ def page(t, mb):
         install="\n".join(f"<li><h3>{e(a)}</h3><p>{b}</p></li>" for a, b in t["install"]),
         faq="\n".join(f"<details><summary>{e(q)}</summary><p>{e(a)}</p></details>" for q, a in t["faq"]),
         data=json.dumps({"names": t["names"], "today": t["today"], "degrees": t["degrees"]}, ensure_ascii=False),
+        privacy="\n".join((f"<h2>{e(a)}</h2>\n" if a else "") + "\n".join(f"<p>{x}</p>" for x in b) for a, b in t["privacy"]),
         redirect='<script src="lingua.js"></script>' if t["lang"] == "en" else "",
     )
-    return string.Template((HERE / "modello.html").read_text()).substitute(values)
+    return string.Template((HERE / template).read_text()).substitute(values)
 
 
 def main():
@@ -73,6 +74,7 @@ def main():
             else:
                 raise SystemExit(f"Manca la schermata {t['lang']}/{name}.png: esegui prima i test dell'app.")
         (a.out / t["path"] / "index.html").write_text(page(t, mb))
+        (a.out / t["path"] / "privacy.html").write_text(page(t, mb, "privacy.html"))
     print(f"Sito pronto in {a.out}" + ("" if mb else ", senza download: manca l'app firmata"))
 
 
