@@ -1,5 +1,6 @@
 package io.github.giuliorossetti.temperatureblanket.ui
 
+import io.github.giuliorossetti.temperatureblanket.core.t
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,17 +75,17 @@ fun HomeScreen(container: AppContainer, onOpen: (Long) -> Unit, onNew: () -> Uni
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("I miei lavori", style = MaterialTheme.typography.headlineSmall) },
+                title = { Text(t("I miei lavori", "My projects"), style = MaterialTheme.typography.headlineSmall) },
                 actions = {
-                    ActionIcon(R.drawable.ic_button, "Impostazioni", onClick = onSettings)
-                    ActionIcon(R.drawable.ic_info, "Fonti e licenze") { showInfo = true }
+                    ActionIcon(R.drawable.ic_button, t("Impostazioni", "Settings"), onClick = onSettings)
+                    ActionIcon(R.drawable.ic_info, t("Fonti e licenze", "Sources and licences")) { showInfo = true }
                 },
             )
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(onNew, shape = CircleShape, containerColor = MaterialTheme.colorScheme.primary) {
                 Icon(painterResource(R.drawable.ic_add), null)
-                Text("Nuovo lavoro", Modifier.padding(start = 12.dp))
+                Text(t("Nuovo lavoro", "New project"), Modifier.padding(start = 12.dp))
             }
         },
     ) { padding ->
@@ -110,9 +111,9 @@ private fun EmptyHome(modifier: Modifier) {
     Box(modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Sheep(MaterialTheme.colorScheme.primary, Modifier.width(200.dp))
-            Text("Una riga per ogni giorno", style = MaterialTheme.typography.headlineSmall)
+            Text(t("Una riga per ogni giorno", "One row for every day"), style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Il tempo che fa sceglie il colore, tu ci metti le mani e il filo. Alla fine avrai un anno intero sotto cui stare al caldo.",
+                t("Il tempo che fa sceglie il colore, tu ci metti le mani e il filo. Alla fine avrai un anno intero sotto cui stare al caldo.", "The weather picks the colour, you bring your hands and the yarn. In the end you'll have a whole year to keep you warm."),
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -127,12 +128,12 @@ private fun Greeting(list: List<CalendarView>) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Sheep(scarf ?: MaterialTheme.colorScheme.primary, Modifier.width(112.dp))
         Column {
-            Text("Che bello rivederti!", style = MaterialTheme.typography.headlineSmall)
+            Text(t("Che bello rivederti!", "Lovely to see you!"), style = MaterialTheme.typography.headlineSmall)
             Text(
                 when (todo) {
-                    0 -> "Oggi niente da recuperare."
-                    1 -> "C'è una riga che ti aspetta."
-                    else -> "Ci sono $todo righe che ti aspettano, con calma."
+                    0 -> t("Oggi niente da recuperare.", "Nothing to catch up on today.")
+                    1 -> t("C'è una riga che ti aspetta.", "There's one row waiting for you.")
+                    else -> t("Ci sono $todo righe che ti aspettano, con calma.", "There are $todo rows waiting for you, no rush.")
                 },
             )
         }
@@ -158,22 +159,22 @@ private fun ShelfBlanket(view: CalendarView, onClick: () -> Unit) {
         val todo = view.rows.count { !it.marked }
         Text(
             when {
-                view.rows.isEmpty() -> "Aspetta il primo colore"
-                todo == 0 && view.rows.size == view.units.size -> "Finito!"
-                todo == 0 -> "Sei in pari"
-                todo == 1 -> "Una riga da fare"
-                else -> "$todo righe da fare"
+                view.rows.isEmpty() -> t("Aspetta il primo colore", "Waiting for the first colour")
+                todo == 0 && view.rows.size == view.units.size -> t("Finito!", "Finished!")
+                todo == 0 -> t("Sei in pari", "All caught up")
+                todo == 1 -> t("Una riga da fare", "One row to do")
+                else -> t("$todo righe da fare", "$todo rows to do")
             },
         )
-        Muted("${view.blanket.model.label}, dal ${Texts.date(view.calendar.startDate)} al ${Texts.date(view.calendar.endDate)}")
+        Muted(t("${view.blanket.model.label}, dal ${Texts.date(view.calendar.startDate)} al ${Texts.date(view.calendar.endDate)}", "${view.blanket.model.label}, from ${Texts.date(view.calendar.startDate)} to ${Texts.date(view.calendar.endDate)}"))
         if (view.unseen.isNotEmpty()) {
             Text(
-                if (view.unseen.size == 1) "Un colore nuovo" else "${view.unseen.size} colori nuovi",
+                if (view.unseen.size == 1) t("Un colore nuovo", "A new colour") else t("${view.unseen.size} colori nuovi", "${view.unseen.size} new colours"),
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
             )
         }
         if (view.calendar.lastProblem != null) {
-            Muted("Non riesco a sentire il meteo, riprovo tra un po'.")
+            Muted(t("Non riesco a sentire il meteo, riprovo tra un po'.", "I can't hear from the weather, I'll try again in a while."))
         }
     }
 }
@@ -183,18 +184,18 @@ private fun InfoDialog(onDismiss: () -> Unit) {
     val uri = LocalUriHandler.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onDismiss) { Text("Chiudi") } },
+        confirmButton = { TextButton(onDismiss) { Text(t("Chiudi", "Close")) } },
         dismissButton = { TextButton({ uri.openUri("https://open-meteo.com/") }) { Text("Open-Meteo.com") } },
-        title = { Text("Fonti e licenze") },
+        title = { Text(t("Fonti e licenze", "Sources and licences")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Dati meteo di Open-Meteo.com, licenza CC BY 4.0. Le temperature sono aggregate per giorno dall'app.")
+                Text(t("Dati meteo di Open-Meteo.com, licenza CC BY 4.0. Le temperature sono aggregate per giorno dall'app.", "Weather data by Open-Meteo.com, CC BY 4.0 licence. Temperatures are summarised by day in the app."))
                 Text(
-                    "Storico: ERA5-Land ed ERA5, Copernicus Climate Change Service / ECMWF. " +
-                        "Né la Commissione europea né ECMWF sono responsabili dell'uso di queste informazioni.",
+                    t("Storico: ERA5-Land ed ERA5, Copernicus Climate Change Service / ECMWF. ", "Past weather: ERA5-Land and ERA5, Copernicus Climate Change Service / ECMWF. ") +
+                        t("Né la Commissione europea né ECMWF sono responsabili dell'uso di queste informazioni.", "Neither the European Commission nor ECMWF is responsible for any use of this information."),
                 )
-                Text("Ricerca delle località basata su GeoNames.")
-                Text("Tinte dei filati: temperature-blanket.com, licenza CC BY 4.0, selezionate e riordinate. Nomi e marchi sono dei rispettivi produttori.")
+                Text(t("Ricerca delle località basata su GeoNames.", "Place search based on GeoNames."))
+                Text(t("Tinte dei filati: temperature-blanket.com, licenza CC BY 4.0, selezionate e riordinate. Nomi e marchi sono dei rispettivi produttori.", "Yarn shades: temperature-blanket.com, CC BY 4.0 licence, selected and rearranged. Names and brands belong to their makers."))
             }
         },
     )

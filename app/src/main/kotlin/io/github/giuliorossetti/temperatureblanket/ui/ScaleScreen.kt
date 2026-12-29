@@ -1,5 +1,6 @@
 package io.github.giuliorossetti.temperatureblanket.ui
 
+import io.github.giuliorossetti.temperatureblanket.core.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -86,7 +87,7 @@ fun ScaleScreen(container: AppContainer, calendarId: Long, key: String, onBack: 
         if (model.draft == null) model.draft = current?.scale?.definition?.let(::ScaleDraft)
     }
 
-    Scaffold(topBar = { BackBar("I colori", onBack) }) { padding ->
+    Scaffold(topBar = { BackBar(t("I colori", "The colours"), onBack) }) { padding ->
         val view = current ?: return@Scaffold
         LazyColumn(
             Modifier.padding(padding).imePadding(),
@@ -115,16 +116,16 @@ private fun LazyListScope.preview(
     if (!candidate.scale.ready) {
         item {
             Panel {
-                Text("Preparo i colori nuovi", style = MaterialTheme.typography.titleMedium)
+                Text(t("Preparo i colori nuovi", "Getting the new colours ready"), style = MaterialTheme.typography.titleMedium)
                 if (progress != null) {
                     Text("${progress.label}…")
                     LinearProgressIndicator({ progress.done.toFloat() / progress.total }, Modifier.fillMaxWidth().height(8.dp).clip(CircleShape))
                 } else {
-                    Text(view.calendar.lastProblem ?: "Aspetto la rete per sfogliare gli anni passati.")
+                    Text(view.calendar.lastProblem ?: t("Aspetto la rete per sfogliare gli anni passati.", "I'm waiting to be online to leaf through past years."))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SoftButton("Lascia stare", onClick = model::discard)
-                    if (progress == null) TextButton(model::retry) { Text("Riprova") }
+                    SoftButton(t("Lascia stare", "Never mind"), onClick = model::discard)
+                    if (progress == null) TextButton(model::retry) { Text(t("Riprova", "Try again")) }
                 }
             }
         }
@@ -136,21 +137,21 @@ private fun LazyListScope.preview(
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
                 when (changes.size) {
-                    0 -> "Resterebbe tutto uguale"
-                    1 -> "Cambierebbe un giorno su $colored"
-                    else -> "Cambierebbero ${changes.size} giorni su $colored"
+                    0 -> t("Resterebbe tutto uguale", "Everything would stay the same")
+                    1 -> t("Cambierebbe un giorno su $colored", "One day out of $colored would change")
+                    else -> t("Cambierebbero ${changes.size} giorni su $colored", "${changes.size} days out of $colored would change")
                 },
                 style = MaterialTheme.typography.titleLarge,
             )
-            Muted("È solo una prova: il lavoro resta com'è finché non decidi.")
+            Muted(t("È solo una prova: il lavoro resta com'è finché non decidi.", "It's only a try-out: your project stays as it is until you decide."))
             val colors = remember(view, candidate) {
                 view.units.map { unit ->
                     view.rowAt(unit.end)?.value?.let { candidate.bandOf(unit.end, it) }?.let(candidate.definition.colors::get)
                 }
             }
             FoldedBlanket(colors, Modifier.fillMaxWidth().height(120.dp))
-            BigButton("Mi piace, usa questi") { model.accept(onDone) }
-            SoftButton("Tengo quelli di prima", Modifier.fillMaxWidth(), onClick = model::discard)
+            BigButton(t("Mi piace, usa questi", "I like it, use these")) { model.accept(onDone) }
+            SoftButton(t("Tengo quelli di prima", "Keep the ones I had"), Modifier.fillMaxWidth(), onClick = model::discard)
             Legend(candidate, LocalDate.now())
         }
     }
@@ -165,7 +166,7 @@ private fun ChangeRow(change: ScaleChange, view: CalendarView, candidate: Resolv
     Column(Modifier.weight(1f)) {
         Text("${Texts.date(change.date)}, ${Texts.degrees(change.value)}")
         val from = view.scale?.names?.get(change.fromBand).orEmpty()
-        Muted("Da $from a ${candidate.names[change.toBand]}")
+        Muted(t("Da $from a ${candidate.names[change.toBand]}", "From $from to ${candidate.names[change.toBand]}"))
     }
     YarnBall(change.fromColor, "", Modifier.size(44.dp))
     Icon(painterResource(R.drawable.ic_next), null)
@@ -188,7 +189,7 @@ private fun Editor(
         problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         // Con la scala stagionale, rivedere gli stessi colori significa rifare il confronto con gli anni più recenti.
         val refresh = definition == active?.definition && definition.type == ScaleType.SEASONAL_PERCENTILE
-        BigButton(if (refresh) "Rifai il confronto con gli anni passati" else "Fammi vedere come viene", problem == null) {
+        BigButton(if (refresh) t("Rifai il confronto con gli anni passati", "Compare again with past years") else t("Fammi vedere come viene", "Show me how it looks"), problem == null) {
             onPropose(definition)
         }
     }

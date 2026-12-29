@@ -10,6 +10,7 @@ import io.github.giuliorossetti.temperatureblanket.core.BlanketSpec
 import io.github.giuliorossetti.temperatureblanket.core.Cadence
 import io.github.giuliorossetti.temperatureblanket.core.ColorNames
 import io.github.giuliorossetti.temperatureblanket.core.DateRange
+import io.github.giuliorossetti.temperatureblanket.core.Language
 import io.github.giuliorossetti.temperatureblanket.core.LineMatch
 import io.github.giuliorossetti.temperatureblanket.core.Pattern
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
@@ -23,6 +24,7 @@ import io.github.giuliorossetti.temperatureblanket.core.YarnEstimator
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -37,8 +39,10 @@ import kotlinx.coroutines.flow.map
 data class ResolvedScale(val scale: ScaleEntity, val seasonalThresholds: Map<Int, List<Double>>) {
     val definition: ScaleDefinition = scale.definition
 
-    /** Nome di ogni colore, dalla fascia più fredda. */
-    val names: List<String> by lazy { ColorNames.of(definition.colors) }
+    private val namesByLanguage = ConcurrentHashMap<Language, List<String>>()
+
+    /** Nome di ogni colore nella lingua in uso, dalla fascia più fredda. */
+    val names: List<String> get() = namesByLanguage.getOrPut(Language.current) { ColorNames.of(definition.colors) }
 
     /** Limiti in °C validi per il giorno, o null se la scala non è ancora calibrata. */
     fun boundariesFor(date: LocalDate): List<Double>? = when (scale.type) {

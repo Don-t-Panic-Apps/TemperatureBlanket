@@ -6,11 +6,14 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-enum class YarnWeight(val label: String, val ballGrams: Int, val ballMetres: Int) {
-    FINE("Sottile", 50, 160),
-    DK("Medio (DK)", 50, 115),
-    ARAN("Aran", 50, 85),
-    CHUNKY("Grosso", 100, 105),
+enum class YarnWeight(private val italian: String, private val english: String, val ballGrams: Int, val ballMetres: Int) {
+    FINE("Sottile", "Fine", 50, 160),
+    DK("Medio (DK)", "Medium (DK)", 50, 115),
+    ARAN("Aran", "Aran", 50, 85),
+    CHUNKY("Grosso", "Chunky", 100, 105),
+    ;
+
+    val label: String get() = t(italian, english)
 }
 
 /**
@@ -20,33 +23,38 @@ enum class YarnWeight(val label: String, val ballGrams: Int, val ballMetres: Int
  * @property chains catenelle in più da avviare all'uncinetto; null ai ferri
  */
 enum class Technique(
-    val label: String,
+    private val italian: String,
+    private val english: String,
     val widthsPerRow: Double,
     private val stitches: List<Int>,
     private val rows: List<Int>,
     val chains: Int?,
 ) {
-    STOCKINETTE("Maglia rasata", 4.1, listOf(28, 22, 18, 14), listOf(36, 30, 24, 18), null),
-    GARTER("Legaccio", 4.1, listOf(26, 21, 17, 13), listOf(52, 44, 36, 26), null),
-    SINGLE_CROCHET("Maglia bassa", 8.0, listOf(22, 17, 14, 11), listOf(24, 20, 16, 12), 1),
-    DOUBLE_CROCHET("Maglia alta", 14.0, listOf(22, 17, 14, 11), listOf(12, 10, 8, 6), 3),
+    STOCKINETTE("Maglia rasata", "Stockinette", 4.1, listOf(28, 22, 18, 14), listOf(36, 30, 24, 18), null),
+    GARTER("Legaccio", "Garter stitch", 4.1, listOf(26, 21, 17, 13), listOf(52, 44, 36, 26), null),
+    SINGLE_CROCHET("Maglia bassa", "Single crochet (UK double)", 8.0, listOf(22, 17, 14, 11), listOf(24, 20, 16, 12), 1),
+    DOUBLE_CROCHET("Maglia alta", "Double crochet (UK treble)", 14.0, listOf(22, 17, 14, 11), listOf(12, 10, 8, 6), 3),
     ;
+
+    val label: String get() = t(italian, english)
 
     fun stitchesIn10cm(weight: YarnWeight): Double = stitches[weight.ordinal].toDouble()
     fun rowsIn10cm(weight: YarnWeight): Double = rows[weight.ordinal].toDouble()
 }
 
 /** Che cosa si sta lavorando. */
-enum class Model(val label: String) {
-    BLANKET("Coperta"),
-    SCARF("Sciarpa"),
+enum class Model(private val italian: String, private val english: String) {
+    BLANKET("Coperta", "Blanket"),
+    SCARF("Sciarpa", "Scarf"),
 
     /** Lavorato in tondo: la larghezza è il giro testa, le righe sono giri. */
-    HAT("Cappellino"),
+    HAT("Cappellino", "Hat"),
 
     /** Punti e righe vengono da uno schema dell'utente: l'app dà solo i colori. */
-    CUSTOM("Modello mio"),
+    CUSTOM("Modello mio", "My own pattern"),
     ;
+
+    val label: String get() = t(italian, english)
 
     /** I disegni che hanno senso per questo modello. */
     val patterns: List<Pattern>
@@ -58,20 +66,26 @@ enum class Model(val label: String) {
 }
 
 /** Quanto tempo racconta ogni riga. */
-enum class Cadence(val label: String, val days: Int) {
-    DAY("Ogni giorno", 1),
-    WEEK("Ogni settimana", 7),
+enum class Cadence(private val italian: String, private val english: String, val days: Int) {
+    DAY("Ogni giorno", "Every day", 1),
+    WEEK("Ogni settimana", "Every week", 7),
+    ;
+
+    val label: String get() = t(italian, english)
 }
 
 /**
  * @property strands colori per giorno
  * @property yarnFactor filo in più rispetto a una riga dritta della stessa larghezza
  */
-enum class Pattern(val label: String, val strands: Int, val yarnFactor: Double) {
-    ROWS("A righe", 1, 1.0),
-    ZIGZAG("A zig-zag", 1, 1.2),
-    SQUARES("A quadrati", 1, 1.0),
-    MIN_MAX("Minima e massima", 2, 1.0),
+enum class Pattern(private val italian: String, private val english: String, val strands: Int, val yarnFactor: Double) {
+    ROWS("A righe", "Stripes", 1, 1.0),
+    ZIGZAG("A zig-zag", "Zigzag", 1, 1.2),
+    SQUARES("A quadrati", "Squares", 1, 1.0),
+    MIN_MAX("Minima e massima", "Lowest and highest", 2, 1.0),
+    ;
+
+    val label: String get() = t(italian, english)
 }
 
 /** Misure e filato della coperta; la lunghezza dipende da quanto si lavora ogni giorno. */
@@ -154,18 +168,18 @@ data class BlanketSpec(
         if (pattern == Pattern.SQUARES) ceil(days.toDouble() / columns) * squareCm else days * dayHeightCm
 
     fun problem(): String? = when {
-        model != Model.CUSTOM && widthCm !in 10..400 -> "La larghezza deve essere fra 10 e 400 cm."
-        rowsPerDay !in 1..MAX_ROWS_PER_DAY -> "Le righe al giorno devono essere fra 1 e $MAX_ROWS_PER_DAY."
-        squareCm !in 2..60 -> "Un quadrato deve avere il lato fra 2 e 60 cm."
-        pattern !in model.patterns -> "Questo disegno non si adatta al modello."
+        model != Model.CUSTOM && widthCm !in 10..400 -> t("La larghezza deve essere fra 10 e 400 cm.", "The width must be between 10 and 400 cm.")
+        rowsPerDay !in 1..MAX_ROWS_PER_DAY -> t("Le righe al giorno devono essere fra 1 e $MAX_ROWS_PER_DAY.", "Rows must be between 1 and $MAX_ROWS_PER_DAY each time.")
+        squareCm !in 2..60 -> t("Un quadrato deve avere il lato fra 2 e 60 cm.", "A square's side must be between 2 and 60 cm.")
+        pattern !in model.patterns -> t("Questo disegno non si adatta al modello.", "This design doesn't suit this model.")
         listOfNotNull(swatchStitches, swatchRows).any { it !in SWATCH } ->
-            "In dieci centimetri di campione ci stanno fra 2 e 100 punti o righe."
+            t("In dieci centimetri di campione ci stanno fra 2 e 100 punti o righe.", "A 10 cm swatch holds between 2 and 100 stitches or rows.")
         model == Model.CUSTOM && (customStitches == null || customStitches !in 4..2000) ->
-            "Scrivi quanti punti ha una riga del tuo schema, fra 4 e 2000."
-        model == Model.CUSTOM && (customRows == null || customRows !in 1..20_000) -> "Scrivi quante righe ha il tuo schema."
-        ballMetres !in 10..2000 -> "I metri per gomitolo devono essere fra 10 e 2000."
+            t("Scrivi quanti punti ha una riga del tuo schema, fra 4 e 2000.", "Write how many stitches a row of your pattern has, between 4 and 2000.")
+        model == Model.CUSTOM && (customRows == null || customRows !in 1..20_000) -> t("Scrivi quante righe ha il tuo schema.", "Write how many rows your pattern has.")
+        ballMetres !in 10..2000 -> t("I metri per gomitolo devono essere fra 10 e 2000.", "Metres per ball must be between 10 and 2000.")
         sampleRowMetres != null && (!sampleRowMetres.isFinite() || sampleRowMetres !in 0.1..200.0) ->
-            "Il filo di una riga deve essere fra 0,1 e 200 metri."
+            t("Il filo di una riga deve essere fra 0,1 e 200 metri.", "The yarn for one row must be between 0.1 and 200 metres.")
         else -> null
     }
 
@@ -185,15 +199,17 @@ data class BlanketSpec(
 data class SizeProposal(val label: String, val widthCm: Int, val rowsPerDay: Int, val lengthCm: Int, val squareCm: Int = BlanketSpec.DEFAULT_SQUARE_CM)
 
 object BlanketSizes {
-    private data class Target(val label: String, val width: Int, val length: Int)
+    private class Target(private val italian: String, private val english: String, val width: Int, val length: Int) {
+        val label: String get() = t(italian, english)
+    }
 
     private val targets = mapOf(
         Model.BLANKET to listOf(
-            Target("Culla", 75, 100), Target("Plaid", 120, 150), Target("Letto singolo", 150, 200), Target("Matrimoniale", 220, 240),
+            Target("Culla", "Cot", 75, 100), Target("Plaid", "Throw", 120, 150), Target("Letto singolo", "Single bed", 150, 200), Target("Matrimoniale", "Double bed", 220, 240),
         ),
-        Model.SCARF to listOf(Target("Scaldacollo", 28, 60), Target("Sciarpa", 30, 160), Target("Sciarpa lunga", 35, 200)),
+        Model.SCARF to listOf(Target("Scaldacollo", "Cowl", 28, 60), Target("Sciarpa", "Scarf", 30, 160), Target("Sciarpa lunga", "Long scarf", 35, 200)),
         // Il cappellino si allarga: il giro è più stretto della testa.
-        Model.HAT to listOf(Target("Bimbo", 42, 18), Target("Adulto", 50, 22), Target("Con risvolto", 50, 28)),
+        Model.HAT to listOf(Target("Bimbo", "Child", 42, 18), Target("Adulto", "Adult", 50, 22), Target("Con risvolto", "With brim", 50, 28)),
         Model.CUSTOM to emptyList(),
     )
 
@@ -226,7 +242,7 @@ object BlanketSizes {
         val rows = rowsFor(target.length.toDouble(), row)
         val length = rows * row
         val width = if (spec.model == Model.SCARF) target.width else ((length * 0.8 / 5).roundToInt() * 5).coerceIn(20, 220)
-        return listOf(SizeProposal(if (length > width * 1.5) "Striscia lunga" else "Su misura", width, rows, length.roundToInt()))
+        return listOf(SizeProposal(if (length > width * 1.5) t("Striscia lunga", "Long strip") else t("Su misura", "Made to measure"), width, rows, length.roundToInt()))
     }
 
     /** Righe ogni volta per avvicinarsi alla lunghezza voluta. */
@@ -240,7 +256,7 @@ object BlanketSizes {
         val columns = (sqrt(units * target.width.toDouble() / target.length)).roundToInt().coerceAtLeast(1)
         SizeProposal(target.label, columns * side, 1, ceil(units.toDouble() / columns).toInt() * side, side)
     }.filter { it.widthCm in 10..400 }.distinctBy { it.squareCm }
-        .ifEmpty { listOf(SizeProposal("Su misura", 60, 1, ceil(units / 2.0).toInt() * 30, 30)) }
+        .ifEmpty { listOf(SizeProposal(t("Su misura", "Made to measure"), 60, 1, ceil(units / 2.0).toInt() * 30, 30)) }
 
     /** Punto di partenza finché l'utente non sceglie: la misura di mezzo, con la cadenza che meglio la raggiunge. */
     fun default(days: Long, model: Model = Model.BLANKET): BlanketSpec {

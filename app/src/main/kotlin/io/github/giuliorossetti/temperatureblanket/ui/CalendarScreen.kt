@@ -82,6 +82,7 @@ import io.github.giuliorossetti.temperatureblanket.core.ScaleType
 import io.github.giuliorossetti.temperatureblanket.core.ShadeMatch
 import io.github.giuliorossetti.temperatureblanket.core.YarnEstimate
 import io.github.giuliorossetti.temperatureblanket.core.YarnWeight
+import io.github.giuliorossetti.temperatureblanket.core.t
 import io.github.giuliorossetti.temperatureblanket.data.CalendarView
 import io.github.giuliorossetti.temperatureblanket.data.Monitoring
 import io.github.giuliorossetti.temperatureblanket.data.PhotoStore
@@ -223,13 +224,13 @@ class CalendarViewModel(private val container: AppContainer, private val id: Lon
 
     fun shareImage() {
         val shown = view.value ?: return
-        viewModelScope.launch { container.exporter.share(container.exporter.image(shown), "image/png", "Il mio lavoro") }
+        viewModelScope.launch { container.exporter.share(container.exporter.image(shown), "image/png", t("Il mio lavoro", "My project")) }
     }
 
     fun sharePattern() {
         val shown = view.value?.takeIf { it.scale != null } ?: return
         viewModelScope.launch {
-            container.exporter.share(container.exporter.pattern(shown, yarn.value), "application/pdf", "Il mio schema")
+            container.exporter.share(container.exporter.pattern(shown, yarn.value), "application/pdf", t("Il mio schema", "My pattern"))
         }
     }
 
@@ -269,10 +270,13 @@ class CalendarViewModel(private val container: AppContainer, private val id: Lon
     }
 }
 
-private enum class Tab(val label: String, @DrawableRes val icon: Int) {
-    BLANKET("Lavoro", R.drawable.ic_blanket),
-    CALENDAR("Diario", R.drawable.ic_calendar),
-    YARN("Cestino", R.drawable.ic_yarn),
+private enum class Tab(private val italian: String, private val english: String, @DrawableRes val icon: Int) {
+    BLANKET("Lavoro", "Project", R.drawable.ic_blanket),
+    CALENDAR("Diario", "Diary", R.drawable.ic_calendar),
+    YARN("Cestino", "Basket", R.drawable.ic_yarn),
+    ;
+
+    val label: String get() = t(italian, english)
 }
 
 @Composable
@@ -317,15 +321,15 @@ fun CalendarScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit
                         if (view.unseen.isNotEmpty()) UnseenBanner(view.unseen, model::markSeen)
                         if (view.calendar.candidateScaleId != null) {
                             Panel(color = MaterialTheme.colorScheme.tertiaryContainer) {
-                                Text("Hai provato dei colori nuovi: vuoi vedere come starebbero?")
-                                SoftButton("Fammi vedere", onClick = onEditScale)
+                                Text(t("Hai provato dei colori nuovi: vuoi vedere come starebbero?", "You tried some new colours: want to see how they'd look?"))
+                                SoftButton(t("Fammi vedere", "Show me"), onClick = onEditScale)
                             }
                         }
                         BlanketTab(view, yarn, model::prepareEstimate, model::setMarked, { selected = it }, onWork)
                     }
                     Tab.CALENDAR -> {
                         Month(view, now, model.photos) { selected = it }
-                        Tucked("Come si legge") { Symbols() }
+                        Tucked(t("Come si legge", "How to read it")) { Symbols() }
                     }
                     Tab.YARN -> model.form?.let {
                         YarnTab(view, it, yarn, progress, model::updateForm, model::setStash, model::prepareEstimate, onShades)
@@ -351,10 +355,10 @@ fun CalendarScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit
         if (confirmDelete) {
             AlertDialog(
                 onDismissRequest = { confirmDelete = false },
-                title = { Text("Eliminare questo lavoro?") },
-                text = { Text("Colori e righe fatte di “${view.calendar.name}” andranno persi. Per fermare solo gli aggiornamenti, scegli “Metti in pausa”.") },
-                confirmButton = { TextButton({ model.delete(onBack) }) { Text("Elimina") } },
-                dismissButton = { TextButton({ confirmDelete = false }) { Text("Annulla") } },
+                title = { Text(t("Eliminare questo lavoro?", "Delete this project?")) },
+                text = { Text(t("Colori e righe fatte di “${view.calendar.name}” andranno persi. Per fermare solo gli aggiornamenti, scegli “Metti in pausa”.", "The colours and finished rows of “${view.calendar.name}” will be lost. If you only want to stop the updates, choose “Pause”.")) },
+                confirmButton = { TextButton({ model.delete(onBack) }) { Text(t("Elimina", "Delete")) } },
+                dismissButton = { TextButton({ confirmDelete = false }) { Text(t("Annulla", "Cancel")) } },
             )
         }
     }
@@ -393,10 +397,10 @@ private fun ActivityLine(view: CalendarView, sync: SyncState, progress: SyncProg
             LinearProgressIndicator({ progress.done.toFloat() / progress.total }, Modifier.fillMaxWidth().height(8.dp).clip(CircleShape))
         }
         problem != null -> Row(verticalAlignment = Alignment.CenterVertically) {
-            Muted("Non riesco a sentire il meteo. Riprovo da me tra un po'.", Modifier.weight(1f))
-            TextButton(onDetails) { Text("Perché?") }
+            Muted(t("Non riesco a sentire il meteo. Riprovo da me tra un po'.", "I can't hear from the weather. I'll try again in a while."), Modifier.weight(1f))
+            TextButton(onDetails) { Text(t("Perché?", "Why?")) }
         }
-        sync == SyncState.WAITING -> Muted("Guardo il meteo appena torna la rete.")
+        sync == SyncState.WAITING -> Muted(t("Guardo il meteo appena torna la rete.", "I'll check the weather as soon as you're back online."))
     }
 }
 
@@ -414,7 +418,7 @@ private fun UpdatesSheet(
         Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Section("Come riassumo una giornata") { AggregateChoice(view.calendar.aggregate, onAggregate) }
+        Section(t("Come riassumo una giornata", "How I sum up a day")) { AggregateChoice(view.calendar.aggregate, onAggregate) }
         StatusPanel(view, sync, progress, notifications)
         view.scale?.let { Muted(scaleOrigin(it)) }
     }
@@ -433,7 +437,7 @@ private fun CalendarMenu(
     onDelete: () -> Unit,
 ) = Box {
     var open by remember { mutableStateOf(false) }
-    ActionIcon(R.drawable.ic_more, "Altre azioni") { open = true }
+    ActionIcon(R.drawable.ic_more, t("Altre azioni", "More actions")) { open = true }
     DropdownMenu(open, { open = false }) {
         @Composable
         fun entry(label: String, action: () -> Unit) = DropdownMenuItem(
@@ -443,18 +447,18 @@ private fun CalendarMenu(
                 action()
             },
         )
-        entry("Cambia i colori", onEditScale)
-        entry("Cambia le date", onDates)
-        entry("Condividi un'immagine", onShareImage)
-        entry("Stampa lo schema", onSharePattern)
-        entry("Guarda il meteo adesso", onRefresh)
-        entry("Per i curiosi", onUpdates)
+        entry(t("Cambia i colori", "Change the colours"), onEditScale)
+        entry(t("Cambia le date", "Change the dates"), onDates)
+        entry(t("Condividi un'immagine", "Share a picture"), onShareImage)
+        entry(t("Stampa lo schema", "Print the pattern"), onSharePattern)
+        entry(t("Guarda il meteo adesso", "Check the weather now"), onRefresh)
+        entry(t("Per i curiosi", "For the curious"), onUpdates)
         when (monitoring) {
-            Monitoring.ACTIVE -> entry("Metti in pausa") { onMonitoring(false) }
-            Monitoring.STOPPED -> entry("Riprendi") { onMonitoring(true) }
+            Monitoring.ACTIVE -> entry(t("Metti in pausa", "Pause")) { onMonitoring(false) }
+            Monitoring.STOPPED -> entry(t("Riprendi", "Resume")) { onMonitoring(true) }
             Monitoring.COMPLETED, null -> Unit
         }
-        entry("Elimina il lavoro", onDelete)
+        entry(t("Elimina il lavoro", "Delete the project"), onDelete)
     }
 }
 
@@ -462,10 +466,10 @@ private fun CalendarMenu(
 private fun UnseenBanner(dates: List<LocalDate>, onSeen: () -> Unit) = Panel(color = MaterialTheme.colorScheme.primaryContainer) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            if (dates.size == 1) "È arrivato un colore nuovo" else "Sono arrivati ${dates.size} colori nuovi",
+            if (dates.size == 1) t("È arrivato un colore nuovo", "A new colour has arrived") else t("Sono arrivati ${dates.size} colori nuovi", "${dates.size} new colours have arrived"),
             Modifier.weight(1f),
         )
-        TextButton(onSeen) { Text("Visto") }
+        TextButton(onSeen) { Text(t("Visto", "Got it")) }
     }
 }
 
@@ -473,25 +477,25 @@ private fun UnseenBanner(dates: List<LocalDate>, onSeen: () -> Unit) = Panel(col
 private fun StatusPanel(view: CalendarView, sync: SyncState, progress: SyncProgress?, notifications: Boolean) = Panel {
     Text(
         when (view.calendar.monitoring) {
-            Monitoring.ACTIVE -> "Seguo il meteo per te"
-            Monitoring.STOPPED -> "In pausa"
-            Monitoring.COMPLETED -> "Tutti i colori sono definitivi"
+            Monitoring.ACTIVE -> t("Seguo il meteo per te", "I'm watching the weather for you")
+            Monitoring.STOPPED -> t("In pausa", "Paused")
+            Monitoring.COMPLETED -> t("Tutti i colori sono definitivi", "All the colours are final")
         },
         style = MaterialTheme.typography.titleMedium,
     )
     if (progress != null) {
-        Text(if (progress.total > 1) "${progress.label}: ${progress.done + 1} di ${progress.total}" else progress.label)
+        Text(if (progress.total > 1) t("${progress.label}: ${progress.done + 1} di ${progress.total}", "${progress.label}: ${progress.done + 1} of ${progress.total}") else progress.label)
         LinearProgressIndicator({ progress.done.toFloat() / progress.total }, Modifier.fillMaxWidth())
     } else if (sync == SyncState.WAITING) {
-        Text("Aggiornamento in coda: parte appena c'è rete.")
+        Text(t("Aggiornamento in coda: parte appena c'è rete.", "Update waiting: it starts as soon as you're online."))
     }
-    Muted("Ultimo sguardo al meteo: ${view.calendar.lastSyncAt?.let(Texts::time) ?: "mai"}")
+    Muted(t("Ultimo sguardo al meteo: ${view.calendar.lastSyncAt?.let(Texts::time) ?: "mai"}", "Last look at the weather: ${view.calendar.lastSyncAt?.let(Texts::time) ?: "never"}"))
     view.calendar.lastProblem?.let {
         Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
     }
-    Muted("Località: ${listOfNotNull(view.location.name, view.location.area, view.location.country).joinToString(", ")}. Fuso ${view.location.zoneId}.")
+    Muted(t("Località: ${listOfNotNull(view.location.name, view.location.area, view.location.country).joinToString(", ")}. Fuso ${view.location.zoneId}.", "Place: ${listOfNotNull(view.location.name, view.location.area, view.location.country).joinToString(", ")}. Time zone ${view.location.zoneId}."))
     if (!notifications && view.calendar.monitoring == Monitoring.ACTIVE) {
-        Muted("Le notifiche sono spente: i colori nuovi li trovi qui.")
+        Muted(t("Le notifiche sono spente: i colori nuovi li trovi qui.", "Notifications are off: you'll find new colours here."))
     }
 }
 
@@ -508,14 +512,14 @@ private fun Month(view: CalendarView, now: Instant, photos: PhotoStore, onSelect
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            ActionIcon(R.drawable.ic_previous, "Mese precedente", pager.currentPage > 0) {
+            ActionIcon(R.drawable.ic_previous, t("Mese precedente", "Previous month"), pager.currentPage > 0) {
                 scope.launch { pager.animateScrollToPage(pager.currentPage - 1) }
             }
             Text(
                 Texts.month(month), Modifier.weight(1f).semantics { heading() },
                 style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center,
             )
-            ActionIcon(R.drawable.ic_next, "Mese successivo", pager.currentPage < count - 1) {
+            ActionIcon(R.drawable.ic_next, t("Mese successivo", "Next month"), pager.currentPage < count - 1) {
                 scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
             }
         }
@@ -573,10 +577,10 @@ private fun DayCell(
     val description = buildString {
         append(Texts.longDate(date)).append(". ").append(state.label)
         if (colors.isNotEmpty() && day?.value != null && view.scale != null) {
-            append(". ").append(Texts.degrees(day.value)).append(", ").append(day.bands.joinToString(" e ") { view.scale.names[it] })
+            append(". ").append(Texts.degrees(day.value)).append(", ").append(day.bands.joinToString(t(" e ", " and ")) { view.scale.names[it] })
         }
-        if (marked) append(". Riga fatta")
-        if (date in view.memories) append(". C'è un ricordo")
+        if (marked) append(t(". Riga fatta", ". Row done"))
+        if (date in view.memories) append(t(". C'è un ricordo", ". There's a memory"))
     }
     Box(modifier, contentAlignment = Alignment.Center) {
         Pompon(
@@ -654,11 +658,11 @@ fun Legend(scale: ResolvedScale, reference: LocalDate) {
     val seasonal = definition.type == ScaleType.SEASONAL_PERCENTILE
     val boundaries = scale.boundariesFor(reference)
     Panel {
-        Text("I colori di questo lavoro", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+        Text(t("I colori di questo lavoro", "The colours of this project"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         if (seasonal) {
             Muted(
-                if (boundaries == null) "Sto imparando com'è di solito il tempo da queste parti."
-                else "I gradi sono quelli del ${Texts.dayMonth(reference)}: cambiano con la stagione.",
+                if (boundaries == null) t("Sto imparando com'è di solito il tempo da queste parti.", "I'm learning what the weather is usually like around here.")
+                else t("I gradi sono quelli del ${Texts.dayMonth(reference)}: cambiano con la stagione.", "These are the degrees for ${Texts.dayMonth(reference)}: they change with the season."),
             )
         }
         definition.colors.forEachIndexed { index, color ->
@@ -676,22 +680,22 @@ fun Legend(scale: ResolvedScale, reference: LocalDate) {
 
 fun scaleOrigin(scale: ResolvedScale): String {
     val row = scale.scale
-    val base = "Scala versione ${row.version}, ${Texts.date(row.createdAt.atZone(ZoneId.systemDefault()).toLocalDate())}"
+    val base = t("Scala versione ${row.version}, ${Texts.date(row.createdAt.atZone(ZoneId.systemDefault()).toLocalDate())}", "Scale version ${row.version}, ${Texts.date(row.createdAt.atZone(ZoneId.systemDefault()).toLocalDate())}")
     if (row.type == ScaleType.ABSOLUTE) return "$base."
-    return "$base. Storico ${row.historyStart?.year}–${row.historyEnd?.year}, giorni entro ±${row.windowDays}" +
-        (row.historySource?.let { ". Fonte: ${it.label}." } ?: ".")
+    return t("$base. Storico ${row.historyStart?.year}–${row.historyEnd?.year}, giorni entro ±${row.windowDays}", "$base. Past years ${row.historyStart?.year}–${row.historyEnd?.year}, days within ±${row.windowDays}") +
+        (row.historySource?.let { t(". Fonte: ${it.label}.", ". Source: ${it.label}.") } ?: ".")
 }
 
 @Composable
 private fun Symbols() {
     val sample = Palette.coldToWarm(7)[1]
     listOf(
-        Triple(DayState.CONSOLIDATED, listOf(sample), "Colore definitivo, con i gradi del giorno"),
-        Triple(DayState.PROVISIONAL, listOf(sample), "Imbastito: può ancora cambiare un pochino"),
-        Triple(DayState.FUTURE, emptyList(), "Deve ancora arrivare"),
-        Triple(DayState.PENDING, emptyList(), "Aspetto le temperature"),
-        Triple(DayState.INCOMPLETE, emptyList(), "Mancano alcune ore"),
-        Triple(DayState.ERROR, emptyList(), "Temperatura non arrivata, ci riprovo"),
+        Triple(DayState.CONSOLIDATED, listOf(sample), t("Colore definitivo, con i gradi del giorno", "Final colour, with the day's degrees")),
+        Triple(DayState.PROVISIONAL, listOf(sample), t("Imbastito: può ancora cambiare un pochino", "Pencilled in: it may still change a little")),
+        Triple(DayState.FUTURE, emptyList(), t("Deve ancora arrivare", "Still to come")),
+        Triple(DayState.PENDING, emptyList(), t("Aspetto le temperature", "Waiting for the temperatures")),
+        Triple(DayState.INCOMPLETE, emptyList(), t("Mancano alcune ore", "A few hours are missing")),
+        Triple(DayState.ERROR, emptyList(), t("Temperatura non arrivata, ci riprovo", "Temperature didn't arrive, I'll try again")),
     ).forEach { (state, colors, label) ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Pompon(state, colors, Modifier.size(40.dp)) { if (state.symbol.isNotEmpty()) Text(state.symbol, color = it) }
@@ -700,13 +704,13 @@ private fun Symbols() {
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { Heart() }
-        Text("Riga fatta")
+        Text(t("Riga fatta", "Row done"))
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.size(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiary))
         }
-        Text("C'è un ricordo")
+        Text(t("C'è un ricordo", "There's a memory"))
     }
 }
 
@@ -722,29 +726,29 @@ private fun PeriodDialog(period: DateRange, onDismiss: () -> Unit, onChange: (Da
         "end" -> PickDate(end, { end = it }) { picking = null }
         else -> AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Cambia le date") },
+            title = { Text(t("Cambia le date", "Change the dates")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SoftButton("Dal ${Texts.date(start)}", Modifier.fillMaxWidth()) { picking = "start" }
-                    SoftButton("Al ${Texts.date(end)}", Modifier.fillMaxWidth()) { picking = "end" }
+                    SoftButton(t("Dal ${Texts.date(start)}", "From ${Texts.date(start)}"), Modifier.fillMaxWidth()) { picking = "start" }
+                    SoftButton(t("Al ${Texts.date(end)}", "To ${Texts.date(end)}"), Modifier.fillMaxWidth()) { picking = "end" }
                     Text(
                         when {
-                            !valid -> "Queste date non vanno bene: la fine deve venire dopo l'inizio, dal 1950 in poi."
-                            start > period.start || end < period.end -> "I giorni che restano fuori li metto da parte: se torni alle date di prima li ritrovi, righe fatte comprese."
-                            else -> "I giorni nuovi già passati prendono subito il loro colore."
+                            !valid -> t("Queste date non vanno bene: la fine deve venire dopo l'inizio, dal 1950 in poi.", "These dates don't work: the end must come after the start, from 1950 onwards.")
+                            start > period.start || end < period.end -> t("I giorni che restano fuori li metto da parte: se torni alle date di prima li ritrovi, righe fatte comprese.", "Days left outside are put aside: go back to the old dates and you'll find them again, finished rows included.")
+                            else -> t("I giorni nuovi già passati prendono subito il loro colore.", "New days that have already passed get their colour straight away.")
                         },
                     )
                 }
             },
-            confirmButton = { TextButton({ onChange(DateRange(start, end)) }, enabled = valid) { Text("Cambia") } },
-            dismissButton = { TextButton(onDismiss) { Text("Annulla") } },
+            confirmButton = { TextButton({ onChange(DateRange(start, end)) }, enabled = valid) { Text(t("Cambia", "Change")) } },
+            dismissButton = { TextButton(onDismiss) { Text(t("Annulla", "Cancel")) } },
         )
     }
 }
 
 @Composable
 fun MarkButton(label: String, marked: Boolean, onMark: (Boolean) -> Unit) {
-    if (marked) SoftButton("Non è ancora fatta", Modifier.fillMaxWidth()) { onMark(false) }
+    if (marked) SoftButton(t("Non è ancora fatta", "Not done yet"), Modifier.fillMaxWidth()) { onMark(false) }
     else BigButton(label) { onMark(true) }
 }
 
@@ -753,9 +757,9 @@ fun AggregateChoice(selected: Aggregate, onSelect: (Aggregate) -> Unit) {
     Choices(Aggregate.entries, selected, Texts::aggregate, onSelect)
     Muted(
         when (selected) {
-            Aggregate.MEAN -> "La media di tutte le ore."
-            Aggregate.MEDIAN -> "La temperatura di mezzo: metà delle ore è più calda, metà più fredda."
-            Aggregate.IQR_MEAN -> "La media delle ore centrali, fra il primo e il terzo quartile: i picchi contano meno."
-        } + " Puoi cambiare idea quando vuoi.",
+            Aggregate.MEAN -> t("La media di tutte le ore.", "The average of all the hours.")
+            Aggregate.MEDIAN -> t("La temperatura di mezzo: metà delle ore è più calda, metà più fredda.", "The middle temperature: half the hours are warmer, half are colder.")
+            Aggregate.IQR_MEAN -> t("La media delle ore centrali, fra il primo e il terzo quartile: i picchi contano meno.", "The average of the central hours, between the first and third quartile: peaks count less.")
+        } + t(" Puoi cambiare idea quando vuoi.", " You can change your mind whenever you like."),
     )
 }

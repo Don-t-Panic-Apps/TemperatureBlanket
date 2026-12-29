@@ -33,7 +33,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.giuliorossetti.temperatureblanket.AppContainer
+import io.github.giuliorossetti.temperatureblanket.AppLanguage
+import io.github.giuliorossetti.temperatureblanket.core.Language
 import io.github.giuliorossetti.temperatureblanket.core.Reminder
+import io.github.giuliorossetti.temperatureblanket.core.t
 import io.github.giuliorossetti.temperatureblanket.data.BackupException
 import java.io.IOException
 import java.time.DayOfWeek
@@ -55,11 +58,11 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         container.reminders.current = changed
     }
 
-    fun export(resolver: ContentResolver, uri: Uri) = run("Fatto: il tuo lavoro è al sicuro. Tieni il file in un posto che non sia questo telefono.") {
+    fun export(resolver: ContentResolver, uri: Uri) = run(t("Fatto: il tuo lavoro è al sicuro. Tieni il file in un posto che non sia questo telefono.", "Done: your work is safe. Keep the file somewhere other than this phone.")) {
         container.backup.export(resolver.openOutputStream(uri, "wt") ?: throw IOException())
     }
 
-    fun restore(resolver: ContentResolver, uri: Uri) = run("Bentornati! È tutto al suo posto.") {
+    fun restore(resolver: ContentResolver, uri: Uri) = run(t("Bentornati! È tutto al suo posto.", "Welcome back! Everything is in its place.")) {
         container.repository.observeIds().first().forEach(container.scheduler::cancel)
         (resolver.openInputStream(uri) ?: throw IOException()).use { container.backup.restore(it) }
         if (container.repository.hasActive()) {
@@ -76,9 +79,9 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
                 block()
                 success
             } catch (e: BackupException) {
-                "${e.message} I lavori di adesso non sono stati toccati."
+                t("${e.message} I lavori di adesso non sono stati toccati.", "${e.message} Your current projects haven't been touched.")
             } catch (_: IOException) {
-                "Non riesco a usare quel file. Provane un altro."
+                t("Non riesco a usare quel file. Provane un altro.", "I can't use that file. Try another one.")
             } finally {
                 busy = false
             }
@@ -86,11 +89,11 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     }
 }
 
-private val dayNames = listOf("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica")
+private val dayNames get() = listOf(t("lunedì", "Monday"), t("martedì", "Tuesday"), t("mercoledì", "Wednesday"), t("giovedì", "Thursday"), t("venerdì", "Friday"), t("sabato", "Saturday"), t("domenica", "Sunday"))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(container: AppContainer, onBack: () -> Unit) {
+fun SettingsScreen(container: AppContainer, onBack: () -> Unit, onLanguageChanged: () -> Unit) {
     val model = viewModel { SettingsViewModel(container) }
     val resolver = LocalContext.current.contentResolver
     val save = rememberLauncherForActivityResult(CreateDocument("application/zip")) { uri -> uri?.let { model.export(resolver, it) } }
@@ -107,26 +110,26 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit) {
         }
     }
 
-    Scaffold(topBar = { BackBar("Impostazioni", onBack) }) { padding ->
+    Scaffold(topBar = { BackBar(t("Impostazioni", "Settings"), onBack) }) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            Section("Metti al sicuro il lavoro") {
-                Text("Una copia con lavori, righe fatte, lana e ricordi. Falla ogni tanto, e sempre prima di cambiare telefono.")
-                BigButton("Salva una copia", enabled = !model.busy) { save.launch("temperature-blanket-${LocalDate.now(container.clock)}.zip") }
-                SoftButton("Recupera da una copia", Modifier.fillMaxWidth(), enabled = !model.busy) {
+            Section(t("Metti al sicuro il lavoro", "Keep your work safe")) {
+                Text(t("Una copia con lavori, righe fatte, lana e ricordi. Falla ogni tanto, e sempre prima di cambiare telefono.", "A copy with projects, finished rows, yarn and memories. Make one now and then, and always before changing phone."))
+                BigButton(t("Salva una copia", "Save a copy"), enabled = !model.busy) { save.launch("temperature-blanket-${LocalDate.now(container.clock)}.zip") }
+                SoftButton(t("Recupera da una copia", "Restore from a copy"), Modifier.fillMaxWidth(), enabled = !model.busy) {
                     open.launch(arrayOf("application/zip", "application/octet-stream"))
                 }
                 model.message?.let { Panel { Text(it) } }
             }
-            Section("Un promemoria gentile") {
-                val mode = if (!reminder.enabled) "Mai" else if (reminder.day == null) "Ogni giorno" else "Ogni settimana"
-                Choices(listOf("Mai", "Ogni giorno", "Ogni settimana"), mode, { it }) {
+            Section(t("Un promemoria gentile", "A gentle reminder")) {
+                val mode = if (!reminder.enabled) t("Mai", "Never") else if (reminder.day == null) t("Ogni giorno", "Every day") else t("Ogni settimana", "Every week")
+                Choices(listOf(t("Mai", "Never"), t("Ogni giorno", "Every day"), t("Ogni settimana", "Every week")), mode, { it }) {
                     remind(
                         when (it) {
-                            "Mai" -> reminder.copy(enabled = false)
-                            "Ogni giorno" -> reminder.copy(enabled = true, day = null)
+                            t("Mai", "Never") -> reminder.copy(enabled = false)
+                            t("Ogni giorno", "Every day") -> reminder.copy(enabled = true, day = null)
                             else -> reminder.copy(enabled = true, day = reminder.day ?: DayOfWeek.SUNDAY)
                         },
                     )
@@ -135,8 +138,18 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit) {
                     reminder.day?.let { day ->
                         Choices(DayOfWeek.entries, day, { dayNames[it.value - 1] }) { remind(reminder.copy(day = it)) }
                     }
-                    SoftButton("Alle ${Texts.time(reminder.time)}") { pickingTime = true }
-                    Muted("Arriva solo se c'è qualcosa da lavorare, più o meno a quell'ora.")
+                    SoftButton(t("Alle ${Texts.time(reminder.time)}", "At ${Texts.time(reminder.time)}")) { pickingTime = true }
+                    Muted(t("Arriva solo se c'è qualcosa da lavorare, più o meno a quell'ora.", "It only comes when there's something to work on, around that time."))
+                }
+            }
+            Section(t("In che lingua parliamo?", "Which language shall we speak?")) {
+                val context = LocalContext.current
+                Choices(
+                    listOf(null) + Language.entries, AppLanguage.chosen(context),
+                    { it?.ownName ?: t("Quella del telefono", "The phone's language") },
+                ) {
+                    AppLanguage.choose(context, it)
+                    onLanguageChanged()
                 }
             }
         }
@@ -144,30 +157,30 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit) {
     restoring?.let { uri ->
         AlertDialog(
             onDismissRequest = { restoring = null },
-            title = { Text("Recupero la copia?") },
-            text = { Text("Prende il posto di tutti i lavori che ci sono adesso. Se ti servono, salvane prima una copia.") },
+            title = { Text(t("Recupero la copia?", "Restore the copy?")) },
+            text = { Text(t("Prende il posto di tutti i lavori che ci sono adesso. Se ti servono, salvane prima una copia.", "It takes the place of all your current projects. If you need them, save a copy first.")) },
             confirmButton = {
                 TextButton({
                     restoring = null
                     model.restore(resolver, uri)
-                }) { Text("Recupera") }
+                }) { Text(t("Recupera", "Restore")) }
             },
-            dismissButton = { TextButton({ restoring = null }) { Text("Annulla") } },
+            dismissButton = { TextButton({ restoring = null }) { Text(t("Annulla", "Cancel")) } },
         )
     }
     if (pickingTime) {
         val state = rememberTimePickerState(reminder.time.hour, reminder.time.minute, is24Hour = true)
         AlertDialog(
             onDismissRequest = { pickingTime = false },
-            title = { Text("A che ora?") },
+            title = { Text(t("A che ora?", "At what time?")) },
             text = { TimePicker(state) },
             confirmButton = {
                 TextButton({
                     pickingTime = false
                     remind(reminder.copy(time = LocalTime.of(state.hour, state.minute)))
-                }) { Text("Va bene") }
+                }) { Text(t("Va bene", "OK")) }
             },
-            dismissButton = { TextButton({ pickingTime = false }) { Text("Annulla") } },
+            dismissButton = { TextButton({ pickingTime = false }) { Text(t("Annulla", "Cancel")) } },
         )
     }
 }

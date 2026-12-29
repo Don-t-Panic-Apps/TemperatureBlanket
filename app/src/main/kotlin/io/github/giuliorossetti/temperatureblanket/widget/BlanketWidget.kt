@@ -1,5 +1,6 @@
 package io.github.giuliorossetti.temperatureblanket.widget
 
+import io.github.giuliorossetti.temperatureblanket.core.t
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -61,10 +62,10 @@ class BlanketWidget : AppWidgetProvider() {
         }
 
         private fun describe(view: CalendarView?): Pair<String, String> {
-            if (view == null) return "Cominciamo?" to "Tocca per il tuo primo lavoro"
-            val next = view.nextRow ?: return view.calendar.name to if (view.rows.isEmpty()) "Aspetta il primo colore" else "Sei in pari"
+            if (view == null) return t("Cominciamo?", "Shall we begin?") to t("Tocca per il tuo primo lavoro", "Tap for your first project")
+            val next = view.nextRow ?: return view.calendar.name to if (view.rows.isEmpty()) t("Aspetta il primo colore", "Waiting for the first colour") else t("Sei in pari", "All caught up")
             val names = view.scale?.names.orEmpty()
-            return Texts.capitalize(next.bands.joinToString(" e ") { names[it] }) to "${Texts.degrees(next.value ?: 0.0)}, ${Texts.shortDate(next.date)}"
+            return Texts.capitalize(next.bands.joinToString(t(" e ", " and ")) { names[it] }) to "${Texts.degrees(next.value ?: 0.0)}, ${Texts.shortDate(next.date)}"
         }
     }
 }

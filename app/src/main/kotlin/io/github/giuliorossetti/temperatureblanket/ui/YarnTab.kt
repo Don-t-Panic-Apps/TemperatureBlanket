@@ -1,5 +1,6 @@
 package io.github.giuliorossetti.temperatureblanket.ui
 
+import io.github.giuliorossetti.temperatureblanket.core.t
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
@@ -141,11 +142,22 @@ fun ColumnScope.YarnTab(
 
     Basket(view, yarn, missing, progress, onStash, onNeedHistory)
 
-    Section("Che cosa fai?") {
+    Section(t("La lana giusta", "The right yarn")) {
+        val line = view.shades.values.firstOrNull()
+        if (line == null) {
+            Text(t("Cerco i filati veri che somigliano di più ai tuoi colori, e i negozi dove trovarli.", "I look for real yarns that come closest to your colours, and the shops that sell them."))
+            BigButton(t("Cerca la lana", "Find the yarn"), onClick = onShades)
+        } else {
+            Text(t("Hai scelto ${line.lineName}.", "You chose ${line.lineName}."))
+            SoftButton(t("Tinte e negozi", "Shades and shops"), Modifier.fillMaxWidth(), onClick = onShades)
+        }
+    }
+
+    Section(t("Che cosa fai?", "What are you making?")) {
         ModelCards(form.model, view.scale?.definition?.colors.orEmpty()) { if (it != form.model) onForm(form.withModel(it, days)) }
     }
 
-    Section("Che disegno ti piace?") {
+    Section(t("Che disegno ti piace?", "Which design do you like?")) {
         val seasonal = view.scale?.definition?.type == ScaleType.SEASONAL_PERCENTILE
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             form.model.patterns.filter { !seasonal || it != Pattern.MIN_MAX }.forEach { pattern ->
@@ -154,18 +166,18 @@ fun ColumnScope.YarnTab(
                 }
             }
         }
-        if (seasonal) Muted("Con i colori scelti in base ai gradi puoi avere anche minima e massima dello stesso giorno.")
+        if (seasonal) Muted(t("Con i colori scelti in base ai gradi puoi avere anche minima e massima dello stesso giorno.", "With colours picked by degrees you can also have the lowest and highest of the same day."))
     }
 
-    Section(if (form.model == Model.CUSTOM) "Che cosa dice il tuo schema?" else "Quanto grande?") {
-        Text("Quando cambi colore?", style = MaterialTheme.typography.titleMedium)
+    Section(if (form.model == Model.CUSTOM) t("Che cosa dice il tuo schema?", "What does your pattern say?") else t("Quanto grande?", "How big?")) {
+        Text(t("Quando cambi colore?", "When do you change colour?"), style = MaterialTheme.typography.titleMedium)
         Choices(Cadence.entries, form.cadence, Cadence::label) { cadence ->
             if (cadence != form.cadence) onForm(form.refitted(days) { it.copy(cadence = cadence) })
         }
         if (form.model == Model.CUSTOM) CustomFields(form, onForm) else {
             val sizes = BlanketSizes.propose(units.toLong(), shown)
             if (sizes.isEmpty()) {
-                Text("Per un cappellino servono circa 22 cm, e con ${Texts.units(shown, units)} ne vengono ${shown.lengthCm(units.toLong()).roundToInt()}. Prova a cambiare colore più o meno spesso, o un periodo diverso.")
+                Text(t("Per un cappellino servono circa 22 cm, e con ${Texts.units(shown, units)} ne vengono ${shown.lengthCm(units.toLong()).roundToInt()}. Prova a cambiare colore più o meno spesso, o un periodo diverso.", "A hat needs about 22 cm, and ${Texts.units(shown, units)} give you ${shown.lengthCm(units.toLong()).roundToInt()}. Try changing colour more or less often, or a different period."))
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 sizes.forEach { size ->
@@ -174,51 +186,40 @@ fun ColumnScope.YarnTab(
                     }
                 }
             }
-            Tucked("Scelgo io le misure") { FreeSize(form, shown, units, onForm) }
+            Tucked(t("Scelgo io le misure", "I'll choose the size")) { FreeSize(form, shown, units, onForm) }
         }
         Panel {
             Text(Texts.castOn(shown), style = MaterialTheme.typography.titleLarge)
             Text(
-                if (shown.model == Model.CUSTOM) "Sono ${Texts.total(shown, units)}, con i colori di ${Texts.units(shown, units)}."
-                else "Alla fine misurerà ${Texts.size(shown, units)}, con ${Texts.rows(shown, units * shown.rowsPerUnit)} in tutto.",
+                if (shown.model == Model.CUSTOM) t("Sono ${Texts.total(shown, units)}, con i colori di ${Texts.units(shown, units)}.", "That's ${Texts.total(shown, units)}, with the colours of ${Texts.units(shown, units)}.")
+                else t("Alla fine misurerà ${Texts.size(shown, units)}, con ${Texts.rows(shown, units * shown.rowsPerUnit)} in tutto.", "It will end up ${Texts.size(shown, units)}, with ${Texts.rows(shown, units * shown.rowsPerUnit)} in all."),
             )
             Muted(
                 when {
-                    shown.model == Model.CUSTOM -> "I punti sono quelli del tuo schema."
-                    shown.swatchStitches != null -> "Calcolati sul tuo campione."
-                    else -> "È una stima da filato e punto: con un campione tuo, qui sotto, diventa precisa."
-                } + if (shown.pattern == Pattern.ZIGZAG) " Il motivo si ripete ogni ${BlanketSpec.ZIGZAG_STITCHES} punti: se il tuo è diverso, arrotonda al suo." else "",
+                    shown.model == Model.CUSTOM -> t("I punti sono quelli del tuo schema.", "These are the stitches from your pattern.")
+                    shown.swatchStitches != null -> t("Calcolati sul tuo campione.", "Worked out from your swatch.")
+                    else -> t("È una stima da filato e punto: con un campione tuo, qui sotto, diventa precisa.", "An estimate from yarn and stitch: your own swatch, further down, makes it exact.")
+                } + if (shown.pattern == Pattern.ZIGZAG) t(" Il motivo si ripete ogni ${BlanketSpec.ZIGZAG_STITCHES} punti: se il tuo è diverso, arrotonda al suo.", " The motif repeats every ${BlanketSpec.ZIGZAG_STITCHES} stitches: if yours is different, round to that.") else "",
             )
         }
         if (!valid) Text(spec.problem().orEmpty(), color = MaterialTheme.colorScheme.error)
     }
 
-    Section("La lana giusta") {
-        val line = view.shades.values.firstOrNull()
-        if (line == null) {
-            Text("Cerco i filati veri che somigliano di più ai tuoi colori, e i negozi dove trovarli.")
-            BigButton("Cerca la lana", onClick = onShades)
-        } else {
-            Text("Hai scelto ${line.lineName}.")
-            SoftButton("Tinte e negozi", Modifier.fillMaxWidth(), onClick = onShades)
-        }
-    }
-
-    Tucked("Filato, punto e campione") {
-        Text("Che filato usi?", style = MaterialTheme.typography.titleMedium)
+    Tucked(t("Filato, punto e campione", "Yarn, stitch and swatch")) {
+        Text(t("Che filato usi?", "Which yarn are you using?"), style = MaterialTheme.typography.titleMedium)
         Choices(YarnWeight.entries, form.weight, YarnWeight::label) { onForm(form.withYarn(it, form.technique, units.toLong())) }
-        Text("E che punto?", style = MaterialTheme.typography.titleMedium)
+        Text(t("E che punto?", "And which stitch?"), style = MaterialTheme.typography.titleMedium)
         Choices(Technique.entries, form.technique, Technique::label) { onForm(form.withYarn(form.weight, it, units.toLong())) }
-        Text("Il tuo campione", style = MaterialTheme.typography.titleMedium)
+        Text(t("Il tuo campione", "Your swatch"), style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SoftField(form.swatchStitches, { onForm(form.copy(swatchStitches = it)) }, "Punti in 10 cm", Modifier.weight(1f))
-            SoftField(form.swatchRows, { onForm(form.copy(swatchRows = it)) }, "Righe in 10 cm", Modifier.weight(1f))
+            SoftField(form.swatchStitches, { onForm(form.copy(swatchStitches = it)) }, t("Punti in 10 cm", "Stitches in 10 cm"), Modifier.weight(1f))
+            SoftField(form.swatchRows, { onForm(form.copy(swatchRows = it)) }, t("Righe in 10 cm", "Rows in 10 cm"), Modifier.weight(1f))
         }
-        Muted("Lavora un quadratino di prova, conta e scrivi qui: punti, righe e misure diventano i tuoi. Senza campione uso ${Texts.number(shown.technique.stitchesIn10cm(shown.weight))} punti e ${Texts.number(shown.technique.rowsIn10cm(shown.weight))} righe.")
-        SoftField(form.ballMetres, { onForm(form.copy(ballMetres = it)) }, "Metri in un gomitolo", Modifier.fillMaxWidth(), hint = "Li trovi sulla fascetta.")
+        Muted(t("Lavora un quadratino di prova, conta e scrivi qui: punti, righe e misure diventano i tuoi. Senza campione uso ${Texts.number(shown.technique.stitchesIn10cm(shown.weight))} punti e ${Texts.number(shown.technique.rowsIn10cm(shown.weight))} righe.", "Work a little test square, count and write here: stitches, rows and size become yours. Without a swatch I use ${Texts.number(shown.technique.stitchesIn10cm(shown.weight))} stitches and ${Texts.number(shown.technique.rowsIn10cm(shown.weight))} rows."))
+        SoftField(form.ballMetres, { onForm(form.copy(ballMetres = it)) }, t("Metri in un gomitolo", "Metres in one ball"), Modifier.fillMaxWidth(), hint = t("Li trovi sulla fascetta.", "It's on the label."))
         SoftField(
-            form.sample, { onForm(form.copy(sample = it)) }, if (form.pattern == Pattern.SQUARES) "Metri per un quadrato, se li sai" else "Metri per una riga, se li sai", Modifier.fillMaxWidth(),
-            hint = "Fai una prova, disfala e misura il filo: la stima diventa la tua.",
+            form.sample, { onForm(form.copy(sample = it)) }, if (form.pattern == Pattern.SQUARES) t("Metri per un quadrato, se li sai", "Metres for one square, if you know") else t("Metri per una riga, se li sai", "Metres for one row, if you know"), Modifier.fillMaxWidth(),
+            hint = t("Fai una prova, disfala e misura il filo: la stima diventa la tua.", "Work a sample, undo it and measure the yarn: the estimate becomes yours."),
         )
         if (!valid) Text(spec.problem().orEmpty(), color = MaterialTheme.colorScheme.error)
     }
@@ -230,11 +231,11 @@ private fun FreeSize(form: BlanketForm, shown: BlanketSpec, units: Int, onForm: 
     var length by rememberSaveable(form.model, form.pattern, form.cadence) { mutableStateOf("") }
     val hat = form.model == Model.HAT
     SoftField(
-        form.width, { onForm(form.copy(width = it, sample = "")) }, if (hat) "Giro in centimetri" else "Larghezza in centimetri", Modifier.fillMaxWidth(),
-        hint = if (hat) "Qualche centimetro meno della testa: poi si allarga." else null,
+        form.width, { onForm(form.copy(width = it, sample = "")) }, if (hat) t("Giro in centimetri", "Around the head, in cm") else t("Larghezza in centimetri", "Width in cm"), Modifier.fillMaxWidth(),
+        hint = if (hat) t("Qualche centimetro meno della testa: poi si allarga.", "A few centimetres less than the head: it stretches.") else null,
     )
     if (form.pattern == Pattern.SQUARES) {
-        SoftField(form.square, { onForm(form.copy(square = it, sample = "")) }, "Lato di un quadrato in centimetri", Modifier.fillMaxWidth())
+        SoftField(form.square, { onForm(form.copy(square = it, sample = "")) }, t("Lato di un quadrato in centimetri", "Side of a square in cm"), Modifier.fillMaxWidth())
         return
     }
     SoftField(
@@ -243,29 +244,29 @@ private fun FreeSize(form: BlanketForm, shown: BlanketSpec, units: Int, onForm: 
             length = text
             Texts.parseNumber(text)?.takeIf { it > 0 }?.let { onForm(form.copy(rowsPerDay = BlanketSizes.rowsFor(it, units.toLong(), shown))) }
         },
-        if (hat) "Altezza che vorresti" else "Lunghezza che vorresti", Modifier.fillMaxWidth(),
-        hint = "Le righe sono intere, quindi mi avvicino il più possibile: ora viene ${shown.lengthCm(units.toLong()).roundToInt()} cm.",
+        if (hat) t("Altezza che vorresti", "Height you'd like") else t("Lunghezza che vorresti", "Length you'd like"), Modifier.fillMaxWidth(),
+        hint = t("Le righe sono intere, quindi mi avvicino il più possibile: ora viene ${shown.lengthCm(units.toLong()).roundToInt()} cm.", "Rows are whole, so I get as close as I can: right now it's ${shown.lengthCm(units.toLong()).roundToInt()} cm."),
     )
     RowsStepper(form, onForm)
 }
 
 @Composable
 private fun RowsStepper(form: BlanketForm, onForm: (BlanketForm) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
-    val every = if (form.cadence == Cadence.DAY) "al giorno" else "a settimana"
-    Text((if (form.model == Model.HAT) "Giri $every" else "Righe $every") + if (form.pattern == Pattern.MIN_MAX) ", per colore" else "", Modifier.weight(1f))
-    Stepper(form.rowsPerDay, "righe", 1..BlanketSpec.MAX_ROWS_PER_DAY) { onForm(form.copy(rowsPerDay = it)) }
+    val every = if (form.cadence == Cadence.DAY) t("al giorno", "a day") else t("a settimana", "a week")
+    Text((if (form.model == Model.HAT) t("Giri $every", "Rounds $every") else t("Righe $every", "Rows $every")) + if (form.pattern == Pattern.MIN_MAX) t(", per colore", ", per colour") else "", Modifier.weight(1f))
+    Stepper(form.rowsPerDay, t("righe", "rows"), 1..BlanketSpec.MAX_ROWS_PER_DAY) { onForm(form.copy(rowsPerDay = it)) }
 }
 
 /** Per maglioni, calze, scialli: forme e taglie restano nello schema, qui si decidono i colori. */
 @Composable
 private fun CustomFields(form: BlanketForm, onForm: (BlanketForm) -> Unit) {
-    Text("Per un maglione, uno scialle o quello che vuoi: segui il tuo schema, io ti dico il colore di ogni riga.")
+    Text(t("Per un maglione, uno scialle o quello che vuoi: segui il tuo schema, io ti dico il colore di ogni riga.", "For a jumper, a shawl or anything you like: follow your pattern, I tell you the colour of each row."))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SoftField(form.customStitches, { onForm(form.copy(customStitches = it, sample = "")) }, "Punti per riga", Modifier.weight(1f))
-        SoftField(form.customRows, { onForm(form.copy(customRows = it)) }, "Righe in tutto", Modifier.weight(1f))
+        SoftField(form.customStitches, { onForm(form.copy(customStitches = it, sample = "")) }, t("Punti per riga", "Stitches per row"), Modifier.weight(1f))
+        SoftField(form.customRows, { onForm(form.copy(customRows = it)) }, t("Righe in tutto", "Rows in all"), Modifier.weight(1f))
     }
     RowsStepper(form, onForm)
-    Muted("Se i punti cambiano da una riga all'altra scrivi una via di mezzo: serve solo a stimare la lana. Quando finiscono le righe, i giorni che avanzano restano fuori.")
+    Muted(t("Se i punti cambiano da una riga all'altra scrivi una via di mezzo: serve solo a stimare la lana. Quando finiscono le righe, i giorni che avanzano restano fuori.", "If the stitches change from row to row, write something in between: it's only for estimating the yarn. When the rows run out, any days left over stay outside."))
 }
 
 /** Coperta, sciarpa, cappellino o schema proprio, disegnati con i colori scelti. */
@@ -327,8 +328,8 @@ private fun SizeCard(size: SizeProposal, spec: BlanketSpec, chosen: Boolean, onC
         Text(size.label, style = MaterialTheme.typography.titleSmall)
         Text("${size.widthCm} × ${size.lengthCm} cm", style = MaterialTheme.typography.bodyMedium)
         val sized = spec.copy(widthCm = size.widthCm, rowsPerDay = size.rowsPerDay, squareCm = size.squareCm)
-        Muted(if (spec.pattern == Pattern.SQUARES) "Quadrati da ${size.squareCm} cm" else "${Texts.capitalize(Texts.pieces(sized, 1))} ${Texts.every(spec)}")
-        Muted("${sized.stitches} punti")
+        Muted(if (spec.pattern == Pattern.SQUARES) t("Quadrati da ${size.squareCm} cm", "Squares of ${size.squareCm} cm") else "${Texts.capitalize(Texts.pieces(sized, 1))} ${Texts.every(spec)}")
+        Muted(t("${sized.stitches} punti", "${sized.stitches} stitches"))
     }
 }
 
@@ -349,49 +350,49 @@ private fun Basket(
     WoolBasket(used.flatMap { band -> List(band.balls) { definition.colors[band.band] } }, Modifier.fillMaxWidth())
     if (used.isNotEmpty()) {
         Text(
-            "${Texts.balls(yarn.balls)} in ${if (used.size == 1) "un colore" else "${used.size} colori"}",
+            t("${Texts.balls(yarn.balls)} in ${if (used.size == 1) "un colore" else "${used.size} colori"}", "${Texts.balls(yarn.balls)} in ${if (used.size == 1) "one colour" else "${used.size} colours"}"),
             Modifier.fillMaxWidth(), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center,
         )
         val toBuy = used.sumOf { view.stashOf(it).toBuy }
         if (view.stash.values.any { it > 0 }) {
             Text(
-                if (toBuy == 0) "Hai tutto quello che serve." else "Te ne mancano $toBuy.",
+                if (toBuy == 0) t("Hai tutto quello che serve.", "You have everything you need.") else t("Te ne mancano $toBuy.", "You still need $toBuy."),
                 Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
             )
         }
     }
     if (missing) {
         Panel {
-            Text("Per ora conto solo i giorni già passati", style = MaterialTheme.typography.titleMedium)
+            Text(t("Per ora conto solo i giorni già passati", "For now I'm only counting the days that have passed"), style = MaterialTheme.typography.titleMedium)
             if (progress != null) {
-                Text("Sto sfogliando gli anni passati per immaginare gli altri.")
+                Text(t("Sto sfogliando gli anni passati per immaginare gli altri.", "I'm leafing through past years to imagine the others."))
                 LinearProgressIndicator(
                     { progress.done.toFloat() / progress.total }, Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
                 )
             } else {
-                Text("Per immaginare gli altri mi servono gli anni passati.")
-                SoftButton("Sfoglia gli anni passati", onClick = onNeedHistory)
+                Text(t("Per immaginare gli altri mi servono gli anni passati.", "To imagine the others I need the past years."))
+                SoftButton(t("Sfoglia gli anni passati", "Leaf through past years"), onClick = onNeedHistory)
             }
         }
     }
     if (used.isNotEmpty()) {
         Panel { yarn.bands.filter { it.balls > 0 || it.occasional }.forEach { BandRow(it, view, names[it.band], onStash) }
-            Muted("Con + e − segna i gomitoli che hai comprato per questo lavoro, anche quelli già finiti.")
+            Muted(t("Con + e − segna i gomitoli che hai comprato per questo lavoro, anche quelli già finiti.", "Use + and − to count the balls you've bought for this project, finished ones included."))
         }
-        SoftButton("Condividi la lista della spesa", Modifier.fillMaxWidth()) { share(context, shoppingList(view, yarn)) }
+        SoftButton(t("Condividi la lista della spesa", "Share the shopping list"), Modifier.fillMaxWidth()) { share(context, shoppingList(view, yarn)) }
     }
-    Tucked("Come ho fatto i conti") {
+    Tucked(t("Come ho fatto i conti", "How I worked it out")) {
         Muted(
             buildString {
                 if (yarn.years.isNotEmpty()) {
-                    append("Per i giorni che devono arrivare guardo gli anni dal ${yarn.years.first()} al ${yarn.years.last()}: ")
-                    append("con questi gomitoli saresti a posto otto volte su dieci. ")
+                    append(t("Per i giorni che devono arrivare guardo gli anni dal ${yarn.years.first()} al ${yarn.years.last()}: ", "For the days still to come I look at the years from ${yarn.years.first()} to ${yarn.years.last()}: "))
+                    append(t("con questi gomitoli saresti a posto otto volte su dieci. ", "with this much yarn you'd have been fine eight times out of ten. "))
                 }
-                append("Ci ho messo un 10% in più per sicurezza e le codine dei cambi di colore. Bordi e frange non sono compresi.")
+                append(t("Ci ho messo un 10% in più per sicurezza e le codine dei cambi di colore. Bordi e frange non sono compresi.", "I added 10% to be safe, plus the tails for colour changes. Borders and fringes aren't included."))
             },
         )
         yarn.bands.filter { it.balls > 0 }.forEach {
-            Muted("${Texts.capitalize(names[it.band])}: circa ${Texts.pieces(view.blanket, it.expectedDays.roundToInt())}, ${it.expectedMetres.roundToInt()} metri")
+            Muted(t("${Texts.capitalize(names[it.band])}: circa ${Texts.pieces(view.blanket, it.expectedDays.roundToInt())}, ${it.expectedMetres.roundToInt()} metri", "${Texts.capitalize(names[it.band])}: about ${Texts.pieces(view.blanket, it.expectedDays.roundToInt())}, ${it.expectedMetres.roundToInt()} metres"))
         }
     }
 }
@@ -403,36 +404,36 @@ private fun BandRow(band: BandYarn, view: CalendarView, name: String, onStash: (
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         YarnBall(color, "", Modifier.size(56.dp))
         Column(Modifier.weight(1f)) {
-            Text(if (band.balls > 0) Texts.balls(band.balls) else "Forse uno", style = MaterialTheme.typography.titleMedium)
-            Muted("di $name" + view.shades[color]?.let { ", ${it.shade}" }.orEmpty())
-            if (band.balls == 0) Muted("Serve solo in certi anni: aspetta a comprarlo.")
-            else if (stash.owned > 0) Muted(if (stash.toBuy == 0) "Ne hai abbastanza" else "Te ne mancano ${stash.toBuy}")
+            Text(if (band.balls > 0) Texts.balls(band.balls) else t("Forse uno", "Maybe one"), style = MaterialTheme.typography.titleMedium)
+            Muted(t("di $name", "of $name") + view.shades[color]?.let { ", ${it.shade}" }.orEmpty())
+            if (band.balls == 0) Muted(t("Serve solo in certi anni: aspetta a comprarlo.", "Only needed some years: wait before buying it."))
+            else if (stash.owned > 0) Muted(if (stash.toBuy == 0) t("Ne hai abbastanza", "You have enough") else t("Te ne mancano ${stash.toBuy}", "You still need ${stash.toBuy}"))
         }
-        Stepper(stash.owned, "gomitoli di $name", 0..999) { onStash(color, it) }
+        Stepper(stash.owned, t("gomitoli di $name", "balls of $name"), 0..999) { onStash(color, it) }
     }
 }
 
 fun shoppingList(view: CalendarView, yarn: YarnEstimate): String = buildString {
     val spec = view.blanket
     val definition = view.scale?.definition ?: return@buildString
-    appendLine("Lana per ${view.calendar.name}, ${spec.model.label.lowercase()} di ${Texts.total(spec, view.units.size)}")
+    appendLine(t("Lana per ${view.calendar.name}, ${spec.model.label.lowercase()} di ${Texts.total(spec, view.units.size)}", "Yarn for ${view.calendar.name}, ${spec.model.label.lowercase()}, ${Texts.total(spec, view.units.size)}"))
     view.shades.values.firstOrNull()?.let { appendLine("${it.lineName}: ${it.url}") }
-    appendLine("Filato ${spec.weight.label.lowercase()}, ${spec.technique.label.lowercase()}, gomitoli da ${spec.ballMetres} m")
+    appendLine(t("Filato ${spec.weight.label.lowercase()}, ${spec.technique.label.lowercase()}, gomitoli da ${spec.ballMetres} m", "${Texts.capitalize(spec.weight.label.lowercase())} yarn, ${spec.technique.label.lowercase()}, balls of ${spec.ballMetres} m"))
     appendLine()
     val missing = yarn.bands.associateWith { view.stashOf(it).toBuy }.filterValues { it > 0 }
-    if (missing.isEmpty()) appendLine("C'è già tutto in casa!")
+    if (missing.isEmpty()) appendLine(t("C'è già tutto in casa!", "You already have it all at home!"))
     missing.forEach { (it, count) ->
         val color = definition.colors[it.band]
         val shade = view.shades[color]?.let { chosen -> "${chosen.shade}, " }.orEmpty()
         appendLine("$count × ${view.scale.names[it.band]}, $shade${Palette.toHex(color)}")
     }
-    append("Totale: ${Texts.balls(missing.values.sum())}, margine del ${(YarnEstimator.MARGIN * 100).roundToInt()}% compreso")
-    if (yarn.missingDays > 0) append(". Mancano ${yarn.missingDays} giorni non stimati")
+    append(t("Totale: ${Texts.balls(missing.values.sum())}, margine del ${(YarnEstimator.MARGIN * 100).roundToInt()}% compreso", "Total: ${Texts.balls(missing.values.sum())}, including a ${(YarnEstimator.MARGIN * 100).roundToInt()}% margin"))
+    if (yarn.missingDays > 0) append(t(". Mancano ${yarn.missingDays} giorni non stimati", ". ${yarn.missingDays} days not estimated yet"))
 }
 
 private fun share(context: Context, text: String) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-    context.startActivity(Intent.createChooser(send, "Condividi la lista"))
+    context.startActivity(Intent.createChooser(send, t("Condividi la lista", "Share the list")))
 }
 
 /** Un campioncino del disegno, nei colori della coperta. */

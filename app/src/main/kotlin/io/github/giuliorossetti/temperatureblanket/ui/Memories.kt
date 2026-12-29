@@ -1,5 +1,6 @@
 package io.github.giuliorossetti.temperatureblanket.ui
 
+import io.github.giuliorossetti.temperatureblanket.core.t
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -47,21 +48,21 @@ fun MemoryEditor(date: LocalDate, memory: DayMemoryEntity?, model: CalendarViewM
     // Il testo vive qui mentre si scrive; il salvataggio segue con un attimo di ritardo.
     var note by rememberSaveable(date) { mutableStateOf(memory?.note.orEmpty()) }
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri -> uri?.let { model.addPhoto(date, it) } }
-    Section("Un ricordo di questo giorno") {
+    Section(t("Un ricordo di questo giorno", "A memory of this day")) {
         SoftField(
             note,
             {
                 note = it
                 model.setNote(date, it)
             },
-            "Prima neve, una visita, un pensiero", Modifier.fillMaxWidth(), lines = 5,
+            t("Prima neve, una visita, un pensiero", "First snow, a visit, a thought"), Modifier.fillMaxWidth(), lines = 5,
         )
         memory?.photo?.let { Photo(it, model.photos, Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(RoundedCornerShape(24.dp))) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SoftButton(if (memory?.photo == null) "Aggiungi una foto" else "Cambia foto") {
+            SoftButton(if (memory?.photo == null) t("Aggiungi una foto", "Add a photo") else t("Cambia foto", "Change photo")) {
                 picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
             }
-            if (memory?.photo != null) SoftButton("Togli") { model.removePhoto(date) }
+            if (memory?.photo != null) SoftButton(t("Togli", "Remove")) { model.removePhoto(date) }
         }
     }
 }
@@ -72,7 +73,7 @@ fun Photo(name: String, store: PhotoStore, modifier: Modifier) {
         value = withContext(Dispatchers.IO) { store.file(name)?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() } }
     }
     Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
-        image?.let { Image(it, "Foto del ricordo", Modifier.matchParentSize(), contentScale = ContentScale.Crop) }
+        image?.let { Image(it, t("Foto del ricordo", "Photo of the memory"), Modifier.matchParentSize(), contentScale = ContentScale.Crop) }
     }
 }
 
@@ -80,7 +81,7 @@ fun Photo(name: String, store: PhotoStore, modifier: Modifier) {
 fun MonthMemories(view: CalendarView, month: YearMonth, store: PhotoStore, onSelect: (LocalDate) -> Unit) {
     val memories = view.memories.values.filter { YearMonth.from(it.date) == month }.sortedBy { it.date }
     if (memories.isEmpty()) return
-    Section("Ricordi di questo mese") {
+    Section(t("Ricordi di questo mese", "This month's memories")) {
         memories.forEach { memory ->
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow)

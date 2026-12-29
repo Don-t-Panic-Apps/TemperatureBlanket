@@ -1,5 +1,6 @@
 package io.github.giuliorossetti.temperatureblanket.ui
 
+import io.github.giuliorossetti.temperatureblanket.core.t
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -108,9 +109,9 @@ fun Stepper(value: Int, label: String, range: IntRange, onValue: (Int) -> Unit) 
             .semantics { contentDescription = name }.padding(6.dp).clip(CircleShape).background(scheme.secondaryContainer),
         contentAlignment = Alignment.Center,
     ) { Text(symbol, style = MaterialTheme.typography.titleMedium, color = scheme.onSecondaryContainer) }
-    step("−", "Togli: $label", value - 1)
+    step("−", t("Togli: $label", "Remove: $label"), value - 1)
     Text("$value", Modifier.widthIn(min = 24.dp), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-    step("+", "Aggiungi: $label", value + 1)
+    step("+", t("Aggiungi: $label", "Add: $label"), value + 1)
 }
 
 @Composable
@@ -162,7 +163,7 @@ fun Tucked(title: String, startOpen: Boolean = false, content: @Composable Colum
     Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(CircleShape)
-                .clickable(onClickLabel = if (open) "Chiudi" else "Apri", role = Role.Button) { open = !open }.padding(horizontal = 8.dp),
+                .clickable(onClickLabel = if (open) t("Chiudi", "Close") else t("Apri", "Open"), role = Role.Button) { open = !open }.padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)

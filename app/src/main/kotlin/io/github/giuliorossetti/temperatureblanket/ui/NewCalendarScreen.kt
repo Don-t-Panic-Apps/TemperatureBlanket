@@ -60,6 +60,7 @@ import io.github.giuliorossetti.temperatureblanket.core.BlanketSizes
 import io.github.giuliorossetti.temperatureblanket.core.DateRange
 import io.github.giuliorossetti.temperatureblanket.core.Model
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
+import io.github.giuliorossetti.temperatureblanket.core.t
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
@@ -122,12 +123,12 @@ class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
     fun search() {
         val text = query.trim()
         if (text.length < 2) {
-            message = "Scrivi almeno due lettere."
+            message = t("Scrivi almeno due lettere.", "Type at least two letters.")
             return
         }
         run {
             results = container.api.searchPlaces(text)
-            if (results.isEmpty()) message = "Nessuna località trovata per “$text”."
+            if (results.isEmpty()) message = t("Nessuna località trovata per “$text”.", "I couldn't find any place called “$text”.")
         }
     }
 
@@ -147,12 +148,12 @@ class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
         val lat = Texts.parseNumber(latitude)
         val lon = Texts.parseNumber(longitude)
         if (lat == null || lon == null || lat !in -90.0..90.0 || lon !in -180.0..180.0) {
-            message = "Latitudine fra −90 e 90, longitudine fra −180 e 180."
+            message = t("Latitudine fra −90 e 90, longitudine fra −180 e 180.", "Latitude between −90 and 90, longitude between −180 and 180.")
             return
         }
         val typed = zone.trim()
         if (typed.isNotEmpty() && typed !in TimeZone.getAvailableIDs()) {
-            message = "Fuso orario non riconosciuto. Esempio: Europe/Rome."
+            message = t("Fuso orario non riconosciuto. Esempio: Europe/Rome.", "I don't recognise that time zone. Example: Europe/London.")
             return
         }
         run {
@@ -165,17 +166,17 @@ class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
     fun useDevice() = run {
         val location = container.deviceLocation.current()
         if (location == null) {
-            message = "Posizione non disponibile. Controlla che la localizzazione sia attiva, o inserisci le coordinate."
+            message = t("Posizione non disponibile. Controlla che la localizzazione sia attiva, o inserisci le coordinate.", "I can't find your location. Check that location is on, or type the coordinates.")
         } else {
             val lat = round(location.latitude)
             val lon = round(location.longitude)
-            choose(Place("La mia posizione", null, null, lat, lon, container.api.zoneOf(lat, lon)))
+            choose(Place(t("La mia posizione", "My place"), null, null, lat, lon, container.api.zoneOf(lat, lon)))
         }
     }
 
     fun permissionDenied() {
         manual = true
-        message = "Senza permesso puoi cercare una città o inserire le coordinate."
+        message = t("Senza permesso puoi cercare una città o inserire le coordinate.", "Without permission you can still search for a town or type the coordinates.")
     }
 
     /** Quattro decimali: circa dieci metri, ben oltre la risoluzione dei dati. */
@@ -184,11 +185,11 @@ class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
     /** Che cosa impedisce di proseguire dal passo attuale. */
     val problem: String?
         get() = when {
-            place == null -> "Scegli un posto."
+            place == null -> t("Scegli un posto.", "Choose a place.")
             step == 0 -> null
-            end.isBefore(start) -> "La data finale precede quella iniziale."
-            start.isBefore(EARLIEST) -> "I dati cominciano dal ${Texts.date(EARLIEST)}."
-            end.isAfter(start.plusYears(MAX_YEARS)) -> "Il periodo è troppo lungo."
+            end.isBefore(start) -> t("La data finale precede quella iniziale.", "The end date comes before the start date.")
+            start.isBefore(EARLIEST) -> t("I dati cominciano dal ${Texts.date(EARLIEST)}.", "The weather records start from ${Texts.date(EARLIEST)}.")
+            end.isAfter(start.plusYears(MAX_YEARS)) -> t("Il periodo è troppo lungo.", "That's too long a period.")
             step < LAST_STEP -> null
             else -> scale.toDefinition().problem()
         }
@@ -211,7 +212,7 @@ class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
 }
 
 private const val LAST_STEP = 3
-private val questions = listOf("Che cielo guardiamo?", "Quale tempo racconta?", "Che cosa ne facciamo?", "Di che colori la vuoi?")
+private val questions get() = listOf(t("Che cielo guardiamo?", "Which sky shall we watch?"), t("Quale tempo racconta?", "What time will it tell?"), t("Che cosa ne facciamo?", "What shall we make?"), t("Di che colori la vuoi?", "Which colours would you like?"))
 
 @Composable
 fun NewCalendarScreen(container: AppContainer, key: String, onBack: () -> Unit, onCreated: (Long) -> Unit) {
@@ -227,7 +228,7 @@ fun NewCalendarScreen(container: AppContainer, key: String, onBack: () -> Unit, 
     BackHandler(enabled = model.step > 0) { back() }
 
     Scaffold(
-        topBar = { BackBar("Nuovo lavoro", ::back) },
+        topBar = { BackBar(t("Nuovo lavoro", "New project"), ::back) },
         bottomBar = {
             Column(
                 Modifier.navigationBarsPadding().imePadding().padding(horizontal = 20.dp, vertical = 12.dp),
@@ -236,7 +237,7 @@ fun NewCalendarScreen(container: AppContainer, key: String, onBack: () -> Unit, 
                 val problem = model.problem
                 // Senza un posto il primo passo parla già da sé: niente avvisi prima ancora di cominciare.
                 if (problem != null && model.place != null) Text(problem, color = MaterialTheme.colorScheme.error)
-                BigButton(if (model.step < LAST_STEP) "Avanti" else "Cominciamo", problem == null && !model.busy) {
+                BigButton(if (model.step < LAST_STEP) t("Avanti", "Next") else t("Cominciamo", "Let's begin"), problem == null && !model.busy) {
                     when {
                         model.step < LAST_STEP -> model.step++
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !container.notifier.isAllowed() ->
@@ -256,7 +257,7 @@ fun NewCalendarScreen(container: AppContainer, key: String, onBack: () -> Unit, 
                 val colors = model.scale.colors
                 Sheep(Color(colors[(model.step + 1) * (colors.size - 1) / 5]), Modifier.width(96.dp), hop = model.step)
                 Column {
-                    Muted("Passo ${model.step + 1} di ${LAST_STEP + 1}")
+                    Muted(t("Passo ${model.step + 1} di ${LAST_STEP + 1}", "Step ${model.step + 1} of ${LAST_STEP + 1}"))
                     Text(questions[model.step], style = MaterialTheme.typography.headlineSmall)
                 }
             }
@@ -266,7 +267,7 @@ fun NewCalendarScreen(container: AppContainer, key: String, onBack: () -> Unit, 
                 2 -> ModelStep(model)
                 else -> {
                     ScaleFields(model.scale, active = null, open = false) { model.scale = it }
-                    Tucked("Come riassumo una giornata") { AggregateChoice(model.aggregate) { model.aggregate = it } }
+                    Tucked(t("Come riassumo una giornata", "How I sum up a day")) { AggregateChoice(model.aggregate) { model.aggregate = it } }
                 }
             }
         }
@@ -280,19 +281,19 @@ private fun PlaceStep(model: NewCalendarViewModel, onUseDevice: () -> Unit) {
         Panel {
             Text(place.name, style = MaterialTheme.typography.titleLarge)
             listOfNotNull(place.area, place.country).joinToString(", ").takeIf { it.isNotEmpty() }?.let { Text(it) }
-            SoftButton("Cambia posto", onClick = model::clearPlace)
+            SoftButton(t("Cambia posto", "Change place"), onClick = model::clearPlace)
         }
-        SoftField(model.name, { model.name = it }, "Come la chiamiamo?", Modifier.fillMaxWidth())
+        SoftField(model.name, { model.name = it }, t("Come la chiamiamo?", "What shall we call it?"), Modifier.fillMaxWidth())
         return
     }
-    Text("La tua città, quella dei nonni, o un posto che porti nel cuore.")
+    Text(t("La tua città, quella dei nonni, o un posto che porti nel cuore.", "Your town, your grandparents' village, or a place close to your heart."))
     SoftField(
-        model.query, { model.query = it }, "Città", Modifier.fillMaxWidth(),
+        model.query, { model.query = it }, t("Città", "Town"), Modifier.fillMaxWidth(),
         keyboard = KeyboardOptions(imeAction = ImeAction.Search), actions = KeyboardActions(onSearch = { model.search() }),
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SoftButton("Cerca", onClick = model::search)
-        SoftButton("Sono qui adesso", onClick = onUseDevice)
+        SoftButton(t("Cerca", "Search"), onClick = model::search)
+        SoftButton(t("Sono qui adesso", "I'm here now"), onClick = onUseDevice)
     }
     if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape))
     model.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -305,17 +306,17 @@ private fun PlaceStep(model: NewCalendarViewModel, onUseDevice: () -> Unit) {
             Muted(listOfNotNull(result.area, result.country).joinToString(", "))
         }
     }
-    TextButton({ model.manual = !model.manual }) { Text("Preferisco scrivere le coordinate") }
+    TextButton({ model.manual = !model.manual }) { Text(t("Preferisco scrivere le coordinate", "I'd rather type the coordinates")) }
     if (model.manual) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SoftField(model.latitude, { model.latitude = it }, "Latitudine", Modifier.weight(1f))
-            SoftField(model.longitude, { model.longitude = it }, "Longitudine", Modifier.weight(1f))
+            SoftField(model.latitude, { model.latitude = it }, t("Latitudine", "Latitude"), Modifier.weight(1f))
+            SoftField(model.longitude, { model.longitude = it }, t("Longitudine", "Longitude"), Modifier.weight(1f))
         }
         SoftField(
-            model.zone, { model.zone = it }, "Fuso orario, se vuoi", Modifier.fillMaxWidth(),
-            hint = "Lascialo vuoto e lo trovo io dalle coordinate.",
+            model.zone, { model.zone = it }, t("Fuso orario, se vuoi", "Time zone, if you like"), Modifier.fillMaxWidth(),
+            hint = t("Lascialo vuoto e lo trovo io dalle coordinate.", "Leave it empty and I'll work it out from the coordinates."),
         )
-        SoftButton("Usa queste coordinate", onClick = model::useCoordinates)
+        SoftButton(t("Usa queste coordinate", "Use these coordinates"), onClick = model::useCoordinates)
     }
 }
 
@@ -327,15 +328,15 @@ private fun ModelStep(model: NewCalendarViewModel) {
     val units = spec.units(period).size
     Panel {
         if (model.model == Model.CUSTOM) {
-            Text("Per un maglione, uno scialle o quello che vuoi: porti il tuo schema, io ti dico il colore di ogni riga.")
-            Muted("Punti e righe li scrivi dopo, nel Cestino.")
+            Text(t("Per un maglione, uno scialle o quello che vuoi: porti il tuo schema, io ti dico il colore di ogni riga.", "For a jumper, a shawl or anything you like: you bring your pattern, I tell you the colour of each row."))
+            Muted(t("Punti e righe li scrivi dopo, nel Cestino.", "You can enter stitches and rows later, in the Basket."))
         } else {
-            Text("Con questo periodo viene ${Texts.size(spec, units)}", style = MaterialTheme.typography.titleMedium)
-            Text("${Texts.capitalize(Texts.pieces(spec, 1))} ${Texts.every(spec)}, circa ${Texts.stitches(spec)}.")
+            Text(t("Con questo periodo viene ${Texts.size(spec, units)}", "With these dates it comes out ${Texts.size(spec, units)}"), style = MaterialTheme.typography.titleMedium)
+            Text(t("${Texts.capitalize(Texts.pieces(spec, 1))} ${Texts.every(spec)}, circa ${Texts.stitches(spec)}.", "${Texts.capitalize(Texts.pieces(spec, 1))} ${Texts.every(spec)}, about ${Texts.stitches(spec)}."))
             if (model.model == Model.HAT && BlanketSizes.propose(units.toLong(), spec).isEmpty()) {
-                Text("Per un cappellino servono circa 22 cm: ti conviene un periodo diverso.")
+                Text(t("Per un cappellino servono circa 22 cm: ti conviene un periodo diverso.", "A hat needs about 22 cm: a different period would suit it better."))
             }
-            Muted("Con filato aran a maglia rasata. Misure, filato e punto si cambiano nel Cestino.")
+            Muted(t("Con filato aran a maglia rasata. Misure, filato e punto si cambiano nel Cestino.", "With aran yarn in stockinette. You can change size, yarn and stitch in the Basket."))
         }
     }
 }
@@ -349,26 +350,26 @@ private fun PeriodStep(model: NewCalendarViewModel) {
     val ideas = remember(today) {
         fun year(value: Int) = DateRange(LocalDate.of(value, 1, 1), LocalDate.of(value, 12, 31))
         listOf(
-            PeriodIdea("L'anno che verrà, il ${today.year + 1}", year(today.year + 1)),
-            PeriodIdea("Quest'anno, il ${today.year}", year(today.year)),
-            PeriodIdea("Un anno a partire da oggi", DateRange(today, today.plusYears(1).minusDays(1))),
-            PeriodIdea("L'anno passato, il ${today.year - 1}", year(today.year - 1)),
+            PeriodIdea(t("L'anno che verrà, il ${today.year + 1}", "Next year, ${today.year + 1}"), year(today.year + 1)),
+            PeriodIdea(t("Quest'anno, il ${today.year}", "This year, ${today.year}"), year(today.year)),
+            PeriodIdea(t("Un anno a partire da oggi", "A year starting today"), DateRange(today, today.plusYears(1).minusDays(1))),
+            PeriodIdea(t("L'anno passato, il ${today.year - 1}", "Last year, ${today.year - 1}"), year(today.year - 1)),
         )
     }
     ideas.forEach { idea ->
         val chosen = model.start == idea.range.start && model.end == idea.range.end
-        PeriodCard(idea.label, "Dal ${Texts.date(idea.range.start)} al ${Texts.date(idea.range.end)}", chosen) {
+        PeriodCard(idea.label, t("Dal ${Texts.date(idea.range.start)} al ${Texts.date(idea.range.end)}", "From ${Texts.date(idea.range.start)} to ${Texts.date(idea.range.end)}"), chosen) {
             model.start = idea.range.start
             model.end = idea.range.end
         }
     }
-    PeriodCard("Un anno speciale", "Il primo di un bimbo, il primo insieme: scegli il giorno da cui parte", false) { picking = "special" }
-    Section("Oppure scegli le date") {
+    PeriodCard(t("Un anno speciale", "A special year"), t("Il primo di un bimbo, il primo insieme: scegli il giorno da cui parte", "A baby's first, your first together: pick the day it starts from"), false) { picking = "special" }
+    Section(t("Oppure scegli le date", "Or choose the dates")) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SoftButton("Dal ${Texts.date(model.start)}") { picking = "start" }
-            SoftButton("Al ${Texts.date(model.end)}") { picking = "end" }
+            SoftButton(t("Dal ${Texts.date(model.start)}", "From ${Texts.date(model.start)}")) { picking = "start" }
+            SoftButton(t("Al ${Texts.date(model.end)}", "To ${Texts.date(model.end)}")) { picking = "end" }
         }
-        Muted("I giorni già passati li trovi subito colorati, gli altri arrivano uno alla volta.")
+        Muted(t("I giorni già passati li trovi subito colorati, gli altri arrivano uno alla volta.", "Days that have already passed get their colour straight away, the others arrive one at a time."))
     }
     when (picking) {
         "start" -> PickDate(model.start, { model.start = it }) { picking = null }
@@ -412,8 +413,8 @@ fun PickDate(initial: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: () -> U
                     onPick(Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate())
                 }
                 onDismiss()
-            }) { Text("Conferma") }
+            }) { Text(t("Conferma", "Confirm")) }
         },
-        dismissButton = { TextButton(onDismiss) { Text("Annulla") } },
+        dismissButton = { TextButton(onDismiss) { Text(t("Annulla", "Cancel")) } },
     ) { DatePicker(state) }
 }

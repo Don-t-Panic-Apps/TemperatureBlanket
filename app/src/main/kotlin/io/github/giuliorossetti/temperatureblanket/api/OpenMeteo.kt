@@ -2,6 +2,8 @@ package io.github.giuliorossetti.temperatureblanket.api
 
 import io.github.giuliorossetti.temperatureblanket.core.CallBudget
 import io.github.giuliorossetti.temperatureblanket.core.DateRange
+import io.github.giuliorossetti.temperatureblanket.core.Language
+import io.github.giuliorossetti.temperatureblanket.core.t
 import io.github.giuliorossetti.temperatureblanket.data.DataSource
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -39,7 +41,7 @@ interface WeatherApi {
 class OpenMeteoClient(private val budget: CallBudget = CallBudget()) : WeatherApi {
 
     override suspend fun searchPlaces(query: String): List<Place> = OpenMeteoParser.places(
-        get("https://geocoding-api.open-meteo.com/v1/search?name=${encode(query)}&count=10&language=it&format=json"),
+        get("https://geocoding-api.open-meteo.com/v1/search?name=${encode(query)}&count=10&language=${Language.current.tag}&format=json"),
     )
 
     override suspend fun zoneOf(latitude: Double, longitude: Double): String = OpenMeteoParser.zone(
@@ -76,7 +78,7 @@ class OpenMeteoClient(private val budget: CallBudget = CallBudget()) : WeatherAp
         val (code, body) = try {
             runInterruptible(Dispatchers.IO) { request(url) }
         } catch (e: IOException) {
-            throw WeatherException("Rete o servizio Open-Meteo non raggiungibile.", transient = true, e)
+            throw WeatherException(t("Rete o servizio Open-Meteo non raggiungibile.", "I can't reach Open-Meteo. Check your connection."), transient = true, e)
         }
         return OpenMeteoParser.body(code, body)
     }
@@ -114,15 +116,15 @@ object OpenMeteoParser {
         val json = try {
             JSONObject(text)
         } catch (e: JSONException) {
-            if (code in 200..299) throw WeatherException("Risposta di Open-Meteo non valida.", transient = true, e)
+            if (code in 200..299) throw WeatherException(t("Risposta di Open-Meteo non valida.", "Open-Meteo sent an answer I can't read."), transient = true, e)
             null
         }
         if (code in 200..299 && json != null && !json.optBoolean("error")) return json
         val reason = json?.optString("reason").orEmpty()
         throw when {
-            code == 429 -> WeatherException("Limite di richieste a Open-Meteo raggiunto; riprovo più tardi.", true)
-            code >= 500 || code == 408 -> WeatherException("Open-Meteo è temporaneamente indisponibile (HTTP $code).", true)
-            else -> WeatherException("Open-Meteo ha rifiutato la richiesta (HTTP $code). $reason".trim(), false)
+            code == 429 -> WeatherException(t("Limite di richieste a Open-Meteo raggiunto; riprovo più tardi.", "Too many requests to Open-Meteo for now; I'll try again later."), true)
+            code >= 500 || code == 408 -> WeatherException(t("Open-Meteo è temporaneamente indisponibile (HTTP $code).", "Open-Meteo is temporarily unavailable (HTTP $code)."), true)
+            else -> WeatherException(t("Open-Meteo ha rifiutato la richiesta (HTTP $code). $reason", "Open-Meteo refused the request (HTTP $code). $reason").trim(), false)
         }
     }
 
@@ -130,7 +132,7 @@ object OpenMeteoParser {
         val hourly = json.optJSONObject("hourly") ?: return emptyMap()
         val times = hourly.optJSONArray("time") ?: return emptyMap()
         val values = hourly.optJSONArray("temperature_2m")
-            ?: throw WeatherException("Risposta di Open-Meteo senza temperature.", transient = false)
+            ?: throw WeatherException(t("Risposta di Open-Meteo senza temperature.", "Open-Meteo sent no temperatures."), transient = false)
         return buildMap(times.length()) {
             for (i in 0 until minOf(times.length(), values.length())) {
                 if (values.isNull(i)) continue
@@ -141,7 +143,7 @@ object OpenMeteoParser {
     }
 
     fun zone(json: JSONObject): String = json.optString("timezone").takeIf(::isZone)
-        ?: throw WeatherException("Fuso orario della località non riconosciuto.", transient = false)
+        ?: throw WeatherException(t("Fuso orario della località non riconosciuto.", "I don't recognise this place's time zone."), transient = false)
 
     fun places(json: JSONObject): List<Place> {
         val results = json.optJSONArray("results") ?: return emptyList()

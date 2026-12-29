@@ -8,6 +8,7 @@ import io.github.giuliorossetti.temperatureblanket.core.Aggregate
 import io.github.giuliorossetti.temperatureblanket.core.BlanketSpec
 import io.github.giuliorossetti.temperatureblanket.core.Cadence
 import io.github.giuliorossetti.temperatureblanket.core.DateRange
+import io.github.giuliorossetti.temperatureblanket.core.Language
 import io.github.giuliorossetti.temperatureblanket.core.LocalDays
 import io.github.giuliorossetti.temperatureblanket.core.Model
 import io.github.giuliorossetti.temperatureblanket.core.Palette
@@ -365,6 +366,7 @@ class SyncEngineTest {
         engine.sync(id)
         assertEquals(5, view(id).rows.size)
         assertNull(view(id).unitAt(d("2026-12-06")))
+        Language.current = Language.ITALIAN
         assertEquals("Righe da 1 a 9, di 9", Texts.position(view(id), d("2026-12-01"), d("2026-12-05")))
     }
 

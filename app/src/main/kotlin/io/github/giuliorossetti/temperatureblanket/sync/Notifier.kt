@@ -1,5 +1,6 @@
 package io.github.giuliorossetti.temperatureblanket.sync
 
+import io.github.giuliorossetti.temperatureblanket.core.t
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
@@ -39,10 +40,13 @@ class Notifier(private val context: Context, private val repository: CalendarRep
         val single = rows.singleOrNull()
         val text = when {
             single?.value != null && view.scale != null ->
-                "${Texts.longDate(single.date)}, ${Texts.degrees(single.value)}: tocca a ${single.bands.joinToString(" e ") { view.scale.names[it] }}."
-            else -> "${rows.size} colori nuovi, dal ${Texts.date(rows.first().date)} al ${Texts.date(rows.last().date)}. Con calma, un punto alla volta."
+                single.bands.joinToString(t(" e ", " and ")) { view.scale.names[it] }.let { colors ->
+                    val day = "${Texts.longDate(single.date)}, ${Texts.degrees(single.value)}"
+                    t("$day: tocca a $colors.", "$day: it's time for $colors.")
+                }
+            else -> t("${rows.size} colori nuovi, dal ${Texts.date(rows.first().date)} al ${Texts.date(rows.last().date)}. Con calma, un punto alla volta.", "${rows.size} new colours, from ${Texts.date(rows.first().date)} to ${Texts.date(rows.last().date)}. No rush, one stitch at a time.")
         }
-        post(calendarId, CHANNEL, "Colori nuovi", calendarId.toInt(), view.calendar.name, text)
+        post(calendarId, CHANNEL, t("Colori nuovi", "New colours"), calendarId.toInt(), view.calendar.name, text)
     }
 
     /** Un invito, mai un rimprovero. */
@@ -51,9 +55,10 @@ class Notifier(private val context: Context, private val repository: CalendarRep
         val names = view.scale?.names ?: return
         val text = run {
             val work = Texts.work(view.blanket, names, run)
-            if (work.startsWith("un") && "," !in work) "Quando hai voglia c'è $work." else "Quando hai voglia ci sono $work."
+            val verb = if (work.startsWith("un") && "," !in work) "c'è" else "ci sono"
+            t("Quando hai voglia $verb $work.", "Whenever you feel like it: $work.")
         }
-        post(view.calendar.id, REMINDERS, "Promemoria", REMINDER_ID, "Un po' di tempo per ${view.calendar.name}?", text)
+        post(view.calendar.id, REMINDERS, t("Promemoria", "Reminder"), REMINDER_ID, t("Un po' di tempo per ${view.calendar.name}?", "A little time for ${view.calendar.name}?"), text)
     }
 
     @SuppressLint("MissingPermission") // isAllowed controlla il permesso.

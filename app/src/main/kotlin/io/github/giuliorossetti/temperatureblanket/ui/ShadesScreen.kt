@@ -44,8 +44,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.giuliorossetti.temperatureblanket.AppContainer
 import io.github.giuliorossetti.temperatureblanket.core.Lab
+import io.github.giuliorossetti.temperatureblanket.core.Language
 import io.github.giuliorossetti.temperatureblanket.core.LineMatch
 import io.github.giuliorossetti.temperatureblanket.core.ShadeMatch
+import io.github.giuliorossetti.temperatureblanket.core.t
 import io.github.giuliorossetti.temperatureblanket.data.CalendarView
 import io.github.giuliorossetti.temperatureblanket.data.YarnShadeEntity
 
@@ -59,20 +61,22 @@ object Shops {
         ),
     )
 
-    fun retailersOf(line: String): List<Pair<String, String>> = retailers[line].orEmpty()
+    fun retailersOf(line: String): List<Pair<String, String>> =
+        if (Language.current == Language.ITALIAN) retailers[line].orEmpty() else emptyList()
 
     /** Ricerca fra i negozi: copre tutti i filati senza dipendere da un rivenditore. */
     fun search(line: String, shade: String? = null): String =
         "https://www.google.com/search".toUri().buildUpon()
-            .appendQueryParameter("tbm", "shop").appendQueryParameter("hl", "it").appendQueryParameter("gl", "it")
+            .appendQueryParameter("tbm", "shop").appendQueryParameter("hl", Language.current.tag)
+            .apply { if (Language.current == Language.ITALIAN) appendQueryParameter("gl", "it") }
             .appendQueryParameter("q", listOfNotNull(line, shade).joinToString(" ")).build().toString()
 }
 
 private fun closeness(difference: Double): String = when {
-    difference < 4 -> "quasi uguale"
-    difference < 9 -> "simile"
-    difference < 16 -> "un po' diversa"
-    else -> "diversa"
+    difference < 4 -> t("quasi uguale", "almost identical")
+    difference < 9 -> t("simile", "close")
+    difference < 16 -> t("un po' diversa", "slightly different")
+    else -> t("diversa", "different")
 }
 
 /** Condivide il modello con la schermata della coperta, così misure e tinte restano allineate. */
@@ -85,7 +89,7 @@ fun ShadesScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit) 
     val list = rememberLazyListState()
     var editing by remember { mutableStateOf<YarnShadeEntity?>(null) }
 
-    Scaffold(topBar = { BackBar("La lana giusta", onBack) }) { padding ->
+    Scaffold(topBar = { BackBar(t("La lana giusta", "The right yarn"), onBack) }) { padding ->
         val view = current ?: return@Scaffold
         // Il riepilogo compare in cima: ci si va solo dopo che è stato inserito, altrimenti resta fuori vista.
         val chosen = view.shades.values.firstOrNull()?.lineName
@@ -104,23 +108,23 @@ fun ShadesScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit) 
                 item(key = "chosen") { ChosenYarn(view, onEdit = { editing = it }, onClear = model::clearShades) }
             }
             item(key = "search") {
-                Section(if (view.shades.isEmpty()) "Scegli un filato" else "Cambia filato") {
+                Section(if (view.shades.isEmpty()) t("Scegli un filato", "Choose a yarn") else t("Cambia filato", "Change yarn")) {
                     Muted(
-                        "Sopra i tuoi colori, sotto quelli dei gomitoli veri. I più somiglianti sono in cima.",
+                        t("Sopra i tuoi colori, sotto quelli dei gomitoli veri. I più somiglianti sono in cima.", "Your colours on top, the real yarns below. The closest matches come first."),
                     )
-                    SoftField(query, { query = it }, "Marca o nome", Modifier.fillMaxWidth())
+                    SoftField(query, { query = it }, t("Marca o nome", "Brand or name"), Modifier.fillMaxWidth())
                 }
             }
             val found = lines?.filter { it.line.fullName.contains(query.trim(), ignoreCase = true) }
             when {
-                found == null -> item { Muted("Tiro fuori le cartelle colori…") }
-                found.isEmpty() -> item { Muted("Non ne trovo. Prova un altro nome, o un altro filato nel Cestino.") }
+                found == null -> item { Muted(t("Tiro fuori le cartelle colori…", "Getting out the shade cards…")) }
+                found.isEmpty() -> item { Muted(t("Non ne trovo. Prova un altro nome, o un altro filato nel Cestino.", "I can't find any. Try another name, or another yarn in the Basket.")) }
                 else -> items(found, key = { it.line.fullName }) { LineRow(it, view) { model.useLine(it) } }
             }
             item(key = "credits") {
                 Muted(
-                    "I colori a schermo sono approssimati: prima di comprare guarda la cartella del produttore. " +
-                        "Tinte da temperature-blanket.com, licenza CC BY 4.0. I collegamenti non sono affiliati.",
+                    t("I colori a schermo sono approssimati: prima di comprare guarda la cartella del produttore. ", "Colours on screen are approximate: check the maker's shade card before you buy. ") +
+                        t("Tinte da temperature-blanket.com, licenza CC BY 4.0. I collegamenti non sono affiliati.", "Shades from temperature-blanket.com, CC BY 4.0 licence. Links are not affiliated."),
                 )
             }
         }
@@ -146,8 +150,8 @@ private fun LineRow(match: LineMatch, view: CalendarView, onUse: () -> Unit) {
             ColorBand(match.shades.map { it.shade.color }, Modifier.weight(1f))
         }
         Text(line.fullName, style = MaterialTheme.typography.titleMedium)
-        Muted("${Texts.capitalize(closeness(match.difference))}. Gomitoli da ${line.ballGrams} g, ${line.ballMetres} metri.")
-        if (chosen) Muted("È quello che hai scelto.") else SoftButton("Usa ${line.fullName}", onClick = onUse)
+        Muted(t("${Texts.capitalize(closeness(match.difference))}. Gomitoli da ${line.ballGrams} g, ${line.ballMetres} metri.", "${Texts.capitalize(closeness(match.difference))}. Balls of ${line.ballGrams} g, ${line.ballMetres} metres."))
+        if (chosen) Muted(t("È quello che hai scelto.", "This is the one you chose.")) else SoftButton(t("Usa ${line.fullName}", "Use ${line.fullName}"), onClick = onUse)
     }
 }
 
@@ -170,9 +174,9 @@ private fun ChosenYarn(view: CalendarView, onEdit: (YarnShadeEntity) -> Unit, on
     val colors = view.scale?.definition?.colors.orEmpty()
     Section(first.lineName) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LinkButton("Pagina del filato", first.url)
+            LinkButton(t("Pagina del filato", "Yarn page"), first.url)
             Shops.retailersOf(first.lineName).forEach { (shop, url) -> LinkButton(shop, url) }
-            LinkButton("Cerca nei negozi", Shops.search(first.lineName))
+            LinkButton(t("Cerca nei negozi", "Search the shops"), Shops.search(first.lineName))
         }
         colors.forEach { color ->
             val shade = view.shades[color] ?: return@forEach
@@ -181,18 +185,18 @@ private fun ChosenYarn(view: CalendarView, onEdit: (YarnShadeEntity) -> Unit, on
                 YarnBall(shade.shadeColor, "", Modifier.size(44.dp))
                 Column(Modifier.weight(1f)) {
                     Text(shade.shade, style = MaterialTheme.typography.titleSmall)
-                    Muted("Tinta ${closeness(Lab.of(color).differenceFrom(Lab.of(shade.shadeColor)))}")
+                    Muted(t("Tinta ${closeness(Lab.of(color).differenceFrom(Lab.of(shade.shadeColor)))}", "${Texts.capitalize(closeness(Lab.of(color).differenceFrom(Lab.of(shade.shadeColor))))} shade"))
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        TextButton({ onEdit(shade) }, contentPadding = PaddingValues(0.dp)) { Text("Cambia") }
-                        LinkButton("Cerca", Shops.search(shade.lineName, shade.shade))
+                        TextButton({ onEdit(shade) }, contentPadding = PaddingValues(0.dp)) { Text(t("Cambia", "Change")) }
+                        LinkButton(t("Cerca", "Search"), Shops.search(shade.lineName, shade.shade))
                     }
                 }
             }
         }
         if (colors.any { it !in view.shades }) {
-            Muted("I colori che non vedi qui non dovrebbero servirti, oppure li hai cambiati dopo.")
+            Muted(t("I colori che non vedi qui non dovrebbero servirti, oppure li hai cambiati dopo.", "You probably won't need the colours not shown here, or you changed them later."))
         }
-        TextButton(onClear) { Text("Scelgo un'altra lana") }
+        TextButton(onClear) { Text(t("Scelgo un'altra lana", "Pick another yarn")) }
     }
 }
 
@@ -210,7 +214,7 @@ private fun ShadeDialog(shade: YarnShadeEntity, model: CalendarViewModel, onDism
     val options by produceState(emptyList<ShadeMatch>(), shade) { value = model.alternatives(shade) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Scegli la tinta") },
+        title = { Text(t("Scegli la tinta", "Choose the shade")) },
         text = {
             LazyColumn(Modifier.heightIn(max = 420.dp)) {
                 items(options) { option ->
@@ -221,12 +225,12 @@ private fun ShadeDialog(shade: YarnShadeEntity, model: CalendarViewModel, onDism
                         YarnBall(option.shade.color, if (option.shade.name == shade.shade) "✓" else "", Modifier.size(40.dp))
                         Column {
                             Text(option.shade.name)
-                            Muted("Tinta ${closeness(option.difference)}")
+                            Muted(t("Tinta ${closeness(option.difference)}", "${Texts.capitalize(closeness(option.difference))} shade"))
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text("Chiudi") } },
+        confirmButton = { TextButton(onDismiss) { Text(t("Chiudi", "Close")) } },
     )
 }

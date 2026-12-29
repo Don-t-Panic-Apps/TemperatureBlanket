@@ -1,5 +1,6 @@
 package io.github.giuliorossetti.temperatureblanket.sync
 
+import io.github.giuliorossetti.temperatureblanket.core.t
 import androidx.room.withTransaction
 import io.github.giuliorossetti.temperatureblanket.api.WeatherApi
 import io.github.giuliorossetti.temperatureblanket.api.WeatherException
@@ -111,7 +112,7 @@ class SyncEngine(
 
         suspend fun history(): Boolean {
             val range = SeasonalPercentiles.historyRange(CalendarRepository.ESTIMATE_YEARS, location().zone, now)
-            guarded { downloadHistory(range, "Sfoglio gli anni passati") }
+            guarded { downloadHistory(range, t("Sfoglio gli anni passati", "Leafing through past years")) }
             return retry
         }
 
@@ -150,7 +151,7 @@ class SyncEngine(
         private suspend fun fetchArchive() {
             val ranges = plan().archive
             for ((index, range) in ranges.withIndex()) {
-                report("Raccolgo i giorni passati", index, ranges.size)
+                report(t("Raccolgo i giorni passati", "Gathering the past days"), index, ranges.size)
                 val location = location()
                 val source = guarded { downloadArchive(location, range) }
                 if (source == null) {
@@ -175,7 +176,7 @@ class SyncEngine(
                     (force || day == null || !UpdatePolicy.isFinal(day.progress(), zone, now))
             }.toList()
             val range = UpdatePolicy.cover(dates) ?: return
-            report("Guardo che tempo ha fatto", 0, 1)
+            report(t("Guardo che tempo ha fatto", "Checking what the weather did"), 0, 1)
             val firstUtc = LocalDays.utcDatesCovering(range, zone).start
             val pastDays = ChronoUnit.DAYS.between(firstUtc, now.atOffset(ZoneOffset.UTC).toLocalDate())
                 .coerceIn(1, UpdatePolicy.FORECAST_PAST_DAYS_MAX).toInt()
@@ -286,7 +287,7 @@ class SyncEngine(
 
         private suspend fun calibrate(scale: ScaleEntity) {
             val range = DateRange(requireNotNull(scale.historyStart), requireNotNull(scale.historyEnd))
-            freezeThresholds(scale, downloadHistory(range, "Imparo com'è di solito il tempo qui"), range)
+            freezeThresholds(scale, downloadHistory(range, t("Imparo com'è di solito il tempo qui", "Learning what the weather is usually like here")), range)
         }
 
         /** Completa lo storico giornaliero con una sola fonte per tutti gli anni. */
@@ -332,7 +333,7 @@ class SyncEngine(
                 .filter { it.complete }
             if (history.size < range.days * MIN_HISTORY_COVERAGE) {
                 throw WeatherException(
-                    "Storico locale insufficiente per la scala percentile (${history.size} giorni su ${range.days}).",
+                    t("Storico locale insufficiente per la scala percentile (${history.size} giorni su ${range.days}).", "Not enough past weather here to compare with (${history.size} days out of ${range.days})."),
                     transient = false,
                 )
             }

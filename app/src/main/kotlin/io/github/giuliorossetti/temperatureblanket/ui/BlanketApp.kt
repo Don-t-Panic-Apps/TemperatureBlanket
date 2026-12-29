@@ -16,7 +16,7 @@ import io.github.giuliorossetti.temperatureblanket.AppContainer
  * La visita distingue le aperture successive, che devono ripartire da un modulo pulito.
  */
 @Composable
-fun BlanketApp(container: AppContainer, requestedCalendar: Long?, onRequestHandled: () -> Unit) {
+fun BlanketApp(container: AppContainer, requestedCalendar: Long?, onRequestHandled: () -> Unit, onLanguageChanged: () -> Unit = {}) {
     var stack by rememberSaveable { mutableStateOf<List<String>>(arrayListOf("home")) }
     val holder = rememberSaveableStateHolder()
     fun open(route: String) {
@@ -52,7 +52,7 @@ fun BlanketApp(container: AppContainer, requestedCalendar: Long?, onRequestHandl
                 container, id, onBack = ::back, onEditScale = { open("scale/$id/${System.nanoTime()}") },
                 onShades = { open("shades/$id") }, onWork = { open("work/$id") },
             )
-            route == "settings" -> SettingsScreen(container, onBack = ::back)
+            route == "settings" -> SettingsScreen(container, onBack = ::back, onLanguageChanged)
             route.startsWith("work/") && id != null -> WorkScreen(container, id, onBack = ::back)
             route.startsWith("shades/") && id != null -> ShadesScreen(container, id, onBack = ::back)
             route.startsWith("scale/") && id != null -> ScaleScreen(container, id, key = route, onBack = ::back)

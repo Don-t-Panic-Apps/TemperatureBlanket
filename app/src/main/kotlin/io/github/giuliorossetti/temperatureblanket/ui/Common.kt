@@ -1,5 +1,6 @@
 package io.github.giuliorossetti.temperatureblanket.ui
 
+import io.github.giuliorossetti.temperatureblanket.core.t
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -48,7 +49,7 @@ fun ActionIcon(@DrawableRes icon: Int, label: String, enabled: Boolean = true, o
 fun BackBar(title: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
     TopAppBar(
         title = { Text(title, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        navigationIcon = { ActionIcon(R.drawable.ic_back, "Indietro", onClick = onBack) },
+        navigationIcon = { ActionIcon(R.drawable.ic_back, t("Indietro", "Back"), onClick = onBack) },
         actions = actions,
     )
 }

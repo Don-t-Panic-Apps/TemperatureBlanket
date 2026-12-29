@@ -2,6 +2,7 @@ package io.github.giuliorossetti.temperatureblanket
 
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
 import io.github.giuliorossetti.temperatureblanket.api.OpenMeteoClient
 import io.github.giuliorossetti.temperatureblanket.api.WeatherApi
 import io.github.giuliorossetti.temperatureblanket.core.YarnCatalog
@@ -46,6 +47,16 @@ class AppContainer(
 }
 
 class BlanketApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        AppLanguage.apply(this)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppLanguage.apply(this, newConfig)
+    }
+
     private var override: AppContainer? = null
     private val default by lazy { AppContainer(this) }
 

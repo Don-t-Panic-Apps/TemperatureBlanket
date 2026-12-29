@@ -1,5 +1,6 @@
 package io.github.giuliorossetti.temperatureblanket.ui
 
+import io.github.giuliorossetti.temperatureblanket.core.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,7 +55,7 @@ fun WorkScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit) {
         model.setMarked(dates, true)
     }
 
-    Scaffold(topBar = { BackBar("Al lavoro", onBack) }) { padding ->
+    Scaffold(topBar = { BackBar(t("Al lavoro", "Stitching time"), onBack) }) { padding ->
         val view = current ?: return@Scaffold
         val names = view.scale?.names ?: return@Scaffold
         val run = view.todo.firstOrNull()
@@ -69,31 +70,31 @@ fun WorkScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit) {
                 Modifier.widthIn(max = 240.dp).fillMaxWidth(), hop = view.rows.count { it.marked },
             )
             if (run == null) {
-                Title("Per ora hai finito")
-                Text("Posa i ferri e goditi il caldo.", textAlign = TextAlign.Center)
+                Title(t("Per ora hai finito", "You're done for now"))
+                Text(t("Posa i ferri e goditi il caldo.", "Put down your needles and enjoy the warmth."), textAlign = TextAlign.Center)
             } else {
                 Muted(Texts.span(view, run.dates.first(), run.dates.last()))
                 Title(Texts.capitalize(Texts.work(view.blanket, names, run)))
-                run.bands.mapNotNull { view.shades[colors[it]]?.shade }.takeIf { it.isNotEmpty() }?.let { Muted(it.joinToString(" e ")) }
+                run.bands.mapNotNull { view.shades[colors[it]]?.shade }.takeIf { it.isNotEmpty() }?.let { Muted(it.joinToString(t(" e ", " and "))) }
                 WorkNotes(view, run)
                 Button({ mark(run.dates.take(1)) }, Modifier.fillMaxWidth().heightIn(min = 96.dp)) {
                     Text(
-                        if (run.dates.size == 1) "Fatto!" else if (view.blanket.cadence == Cadence.DAY) "Un giorno fatto!" else "Una settimana fatta!",
+                        if (run.dates.size == 1) t("Fatto!", "Done!") else if (view.blanket.cadence == Cadence.DAY) t("Un giorno fatto!", "One day done!") else t("Una settimana fatta!", "One week done!"),
                         style = MaterialTheme.typography.headlineMedium,
                     )
                 }
                 if (run.dates.size > 1) {
-                    SoftButton(if (view.blanket.cadence == Cadence.DAY) "Fatti tutti e ${run.dates.size}" else "Fatte tutte e ${run.dates.size}", Modifier.fillMaxWidth()) { mark(run.dates) }
+                    SoftButton(if (view.blanket.cadence == Cadence.DAY) t("Fatti tutti e ${run.dates.size}", "All ${run.dates.size} done") else t("Fatte tutte e ${run.dates.size}", "All ${run.dates.size} done"), Modifier.fillMaxWidth()) { mark(run.dates) }
                 }
                 view.todo.drop(1).take(AHEAD).takeIf { it.isNotEmpty() }?.let { next ->
                     Text(
-                        "Poi " + next.joinToString(", ") { Texts.work(view.blanket, names, it) } + ".",
+                        t("Poi ", "Then ") + next.joinToString(", ") { Texts.work(view.blanket, names, it) } + ".",
                         textAlign = TextAlign.Center,
                     )
                 }
             }
             undo.lastOrNull()?.let { last ->
-                SoftButton("Ops, torna indietro") {
+                SoftButton(t("Ops, torna indietro", "Oops, go back")) {
                     undo = undo.dropLast(1)
                     model.setMarked(last, false)
                 }
@@ -109,15 +110,15 @@ private fun WorkNotes(view: CalendarView, run: WorkRun) {
     Panel {
         val starting = view.units.firstOrNull()?.end == run.dates.first()
         Text(
-            if (starting) "Si comincia! ${Texts.castOn(spec)}." else Texts.capitalize(Texts.stitches(spec)),
+            if (starting) t("Si comincia! ${Texts.castOn(spec)}.", "Here we go! ${Texts.castOn(spec)}.") else Texts.capitalize(Texts.stitches(spec)),
             Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center,
         )
         Text(Texts.position(view, run.dates.first(), run.dates.last()), Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
         val left = (view.units.size - view.units.indexOfFirst { it.end == run.dates.first() }) * spec.dayHeightCm
         when {
             spec.model == Model.HAT && left <= CROWN_CM ->
-                Muted("Sei alla cupola: segui le diminuzioni del tuo schema, i punti calano a ogni giro.", Modifier.fillMaxWidth())
-            spec.model == Model.CUSTOM -> Muted("Se il tuo schema aumenta o cala i punti, segui lo schema: qui conta il colore.", Modifier.fillMaxWidth())
+                Muted(t("Sei alla cupola: segui le diminuzioni del tuo schema, i punti calano a ogni giro.", "You've reached the crown: follow your pattern's decreases, there are fewer stitches every round."), Modifier.fillMaxWidth())
+            spec.model == Model.CUSTOM -> Muted(t("Se il tuo schema aumenta o cala i punti, segui lo schema: qui conta il colore.", "If your pattern adds or drops stitches, follow the pattern: here it's the colour that counts."), Modifier.fillMaxWidth())
         }
     }
 }

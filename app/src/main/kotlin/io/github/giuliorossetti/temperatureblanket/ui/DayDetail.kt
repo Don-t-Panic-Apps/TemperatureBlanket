@@ -1,5 +1,6 @@
 package io.github.giuliorossetti.temperatureblanket.ui
 
+import io.github.giuliorossetti.temperatureblanket.core.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -73,10 +74,10 @@ fun DayDetailContent(
         if (weekly && day?.band != null) {
             val names = view.scale?.names.orEmpty()
             Panel {
-                Text("La sua settimana", style = MaterialTheme.typography.titleMedium)
+                Text(t("La sua settimana", "Its week"), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    if (row?.value == null) "Il colore arriva quando la settimana è completa."
-                    else "${Texts.capitalize(row.bands.joinToString(" e ") { names[it] })}, in media ${Texts.degrees(row.value)}.",
+                    if (row?.value == null) t("Il colore arriva quando la settimana è completa.", "The colour arrives when the week is complete.")
+                    else t("${Texts.capitalize(row.bands.joinToString(t(" e ", " and ")) { names[it] })}, in media ${Texts.degrees(row.value)}.", "${Texts.capitalize(row.bands.joinToString(" and ") { names[it] })}, ${Texts.degrees(row.value)} on average."),
                 )
             }
         }
@@ -86,10 +87,10 @@ fun DayDetailContent(
         }
         if (row != null) MarkButton(Texts.done(view.blanket), row.marked, onMark)
         if (row != null && view.rows.any { it.date < row.date && !it.marked }) {
-            SoftButton("Fatte tutte fino a qui", Modifier.fillMaxWidth(), onClick = onMarkThrough)
+            SoftButton(t("Fatte tutte fino a qui", "All done up to here"), Modifier.fillMaxWidth(), onClick = onMarkThrough)
         }
         memory()
-        if (day?.statistics != null) Tucked("Per i curiosi") { Facts(view, day) }
+        if (day?.statistics != null) Tucked(t("Per i curiosi", "For the curious")) { Facts(view, day) }
     }
 }
 
@@ -101,7 +102,7 @@ private fun BandHeader(view: CalendarView, day: DayView, band: Int, value: Doubl
         if (day.colors.size > 1) Column { day.colors.forEach { YarnBall(it, "", Modifier.size(60.dp)) } }
         else YarnBall(color, "", Modifier.size(104.dp))
         Column {
-            Text(Texts.capitalize(day.bands.joinToString(" e ") { scale.names[it] }), style = MaterialTheme.typography.headlineMedium)
+            Text(Texts.capitalize(day.bands.joinToString(t(" e ", " and ")) { scale.names[it] }), style = MaterialTheme.typography.headlineMedium)
             Text(
                 if (scale.definition.type == ScaleType.SEASONAL_PERCENTILE) "${Texts.degrees(value)}, ${Texts.warmth(scale.definition, band)}"
                 else Texts.degrees(value),
@@ -118,26 +119,26 @@ private fun Facts(view: CalendarView, day: DayView) {
         val scale = view.scale
         if (scale != null && day.band != null) {
             val limits = scale.boundariesFor(day.date)
-            Fact("Fascia ${day.band + 1}", if (limits == null) Texts.band(scale.definition, day.band) else Texts.celsiusBand(limits, day.band))
+            Fact(t("Fascia ${day.band + 1}", "Colour number ${day.band + 1}"), if (limits == null) Texts.band(scale.definition, day.band) else Texts.celsiusBand(limits, day.band))
             if (scale.definition.type == ScaleType.SEASONAL_PERCENTILE) Fact("Percentile", Texts.band(scale.definition, day.band))
             HexCode(scale.definition.colors[day.band])
         }
         for (aggregate in Aggregate.entries) {
-            val chosen = if (aggregate == view.calendar.aggregate) " (in uso)" else ""
+            val chosen = if (aggregate == view.calendar.aggregate) t(" (in uso)", " (in use)") else ""
             Fact(Texts.aggregate(aggregate) + chosen, Texts.temperature(statistics.value(aggregate)))
         }
-        Fact("Minima e massima", "${Texts.temperature(statistics.min)}, ${Texts.temperature(statistics.max)}")
-        Fact("Primo e terzo quartile", "${Texts.temperature(statistics.q1)}, ${Texts.temperature(statistics.q3)}")
-        Fact("Ore utilizzate", "${statistics.validHours} di ${statistics.expectedHours}")
+        Fact(t("Minima e massima", "Lowest and highest"), "${Texts.temperature(statistics.min)}, ${Texts.temperature(statistics.max)}")
+        Fact(t("Primo e terzo quartile", "First and third quartile"), "${Texts.temperature(statistics.q1)}, ${Texts.temperature(statistics.q3)}")
+        Fact(t("Ore utilizzate", "Hours used"), t("${statistics.validHours} di ${statistics.expectedHours}", "${statistics.validHours} of ${statistics.expectedHours}"))
     }
     val acquisition = day.acquisition ?: return
     if (acquisition.source != null) {
         HorizontalDivider()
-        Fact("Fonte", acquisition.source.label)
-        if (acquisition.revision > 0) Fact("Versione del dato", "${acquisition.revision}")
-        acquisition.fetchedAt?.let { Fact("Acquisito", Texts.time(it)) }
+        Fact(t("Fonte", "Source"), acquisition.source.label)
+        if (acquisition.revision > 0) Fact(t("Versione del dato", "Data version"), "${acquisition.revision}")
+        acquisition.fetchedAt?.let { Fact(t("Acquisito", "Received"), Texts.time(it)) }
         day.superseded?.let {
-            Fact("Valore provvisorio sostituito", Texts.temperature(it.values.value(view.calendar.aggregate)))
+            Fact(t("Valore provvisorio sostituito", "Earlier value, now replaced"), Texts.temperature(it.values.value(view.calendar.aggregate)))
         }
     }
 }

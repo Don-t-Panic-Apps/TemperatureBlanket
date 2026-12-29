@@ -1,5 +1,6 @@
 package io.github.giuliorossetti.temperatureblanket.ui
 
+import io.github.giuliorossetti.temperatureblanket.core.t
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -62,7 +63,7 @@ class Exporter(private val context: Context) {
             val canvas = drawContext.canvas.nativeCanvas
             canvas.drawText(fit(view.calendar.name, paint(lettering, 64f), 760f), 80f, 1196f, paint(lettering, 64f))
             canvas.drawText(
-                "Dal ${Texts.date(view.calendar.startDate)} al ${Texts.date(view.calendar.endDate)}", 80f, 1252f, paint(body, 36f, MUTED),
+                t("Dal ${Texts.date(view.calendar.startDate)} al ${Texts.date(view.calendar.endDate)}", "From ${Texts.date(view.calendar.startDate)} to ${Texts.date(view.calendar.endDate)}"), 80f, 1252f, paint(body, 36f, MUTED),
             )
             val scarf = view.rows.lastOrNull()?.colors?.lastOrNull() ?: BERRY
             translate(WIDTH - 250f, HEIGHT - 240f) { scale(2.1f, Offset.Zero) { sheep(Color(scarf)) } }
@@ -92,23 +93,23 @@ class Exporter(private val context: Context) {
         val sheet = Sheet(start, finish)
         val spec = view.blanket
         sheet.text(view.calendar.name, paint(lettering, 24f), 30f)
-        sheet.text("Dal ${Texts.date(view.calendar.startDate)} al ${Texts.date(view.calendar.endDate)}", paint(body, 11f, MUTED), 16f)
+        sheet.text(t("Dal ${Texts.date(view.calendar.startDate)} al ${Texts.date(view.calendar.endDate)}", "From ${Texts.date(view.calendar.startDate)} to ${Texts.date(view.calendar.endDate)}"), paint(body, 11f, MUTED), 16f)
         sheet.text(
-            "${spec.model.label} ${spec.pattern.label.lowercase()}, ${spec.technique.label.lowercase()}, filato ${spec.weight.label.lowercase()}. " +
-                (if (spec.model == Model.CUSTOM) "Si fa " else "Alla fine misura ${Texts.size(spec, view.units.size)}, ") + "${Texts.pieces(spec, 1)} ${Texts.every(spec)}" +
-                (if (spec.pattern == Pattern.MIN_MAX) " per colore, prima la minima e poi la massima." else ".") +
-                if (spec.pattern == Pattern.SQUARES) " Ogni fila ha ${spec.columns} quadrati." else "",
+            t("${spec.model.label} ${spec.pattern.label.lowercase()}, ${spec.technique.label.lowercase()}, filato ${spec.weight.label.lowercase()}. ", "${spec.model.label}, ${spec.pattern.label.lowercase()}, ${spec.technique.label.lowercase()}, ${spec.weight.label.lowercase()} yarn. ") +
+                (if (spec.model == Model.CUSTOM) t("Si fa ", "You work ") else t("Alla fine misura ${Texts.size(spec, view.units.size)}, ", "Finished size ${Texts.size(spec, view.units.size)}, ")) + "${Texts.pieces(spec, 1)} ${Texts.every(spec)}" +
+                (if (spec.pattern == Pattern.MIN_MAX) t(" per colore, prima la minima e poi la massima.", " per colour, the lowest first and then the highest.") else ".") +
+                if (spec.pattern == Pattern.SQUARES) t(" Ogni fila ha ${spec.columns} quadrati.", " Each line has ${spec.columns} squares.") else "",
             paint(body, 11f, MUTED), 18f,
         )
-        sheet.text("${Texts.castOn(spec)}. In tutto ${if (spec.model == Model.CUSTOM) Texts.total(spec, view.units.size) else Texts.rows(spec, view.units.size * spec.rowsPerUnit)}.", paint(body, 12f), 26f)
-        sheet.text("I colori", paint(lettering, 16f), 22f)
+        sheet.text(t("${Texts.castOn(spec)}. In tutto ${if (spec.model == Model.CUSTOM) Texts.total(spec, view.units.size) else Texts.rows(spec, view.units.size * spec.rowsPerUnit)}.", "${Texts.castOn(spec)}. In all, ${if (spec.model == Model.CUSTOM) Texts.total(spec, view.units.size) else Texts.rows(spec, view.units.size * spec.rowsPerUnit)}."), paint(body, 12f), 26f)
+        sheet.text(t("I colori", "The colours"), paint(lettering, 16f), 22f)
         scale.definition.colors.forEachIndexed { index, color ->
             val shade = view.shades[color]?.let { ", ${it.lineName} ${it.shade}" }.orEmpty()
             val balls = yarn?.bands?.getOrNull(index)?.balls?.takeIf { it > 0 }?.let { ", ${Texts.balls(it)}" }.orEmpty()
             sheet.color(listOf(color), "${Texts.capitalize(scale.names[index])}: ${Texts.warmth(scale.definition, index)}, ${Palette.toHex(color)}$shade$balls")
         }
         sheet.gap(14f)
-        sheet.text("Le righe, dalla prima", paint(lettering, 16f), 22f)
+        sheet.text(t("Le righe, dalla prima", "The rows, from the first"), paint(lettering, 16f), 22f)
         val marked = view.rows.filter { it.marked }.mapTo(HashSet()) { it.date }
         for (run in WorkRun.group(view.rows.map { it.date to it.bands })) {
             val dates = (view.unitAt(run.dates.first())?.start ?: run.dates.first()).let { from ->
@@ -121,7 +122,7 @@ class Exporter(private val context: Context) {
         }
         if (view.rows.size < view.units.size) {
             sheet.gap(8f)
-            sheet.text("I giorni che mancano non hanno ancora un colore: ristampa lo schema più avanti.", paint(body, 11f, MUTED), 16f)
+            sheet.text(t("I giorni che mancano non hanno ancora un colore: ristampa lo schema più avanti.", "The missing days don't have a colour yet: print the pattern again later on."), paint(body, 11f, MUTED), 16f)
         }
         sheet.close()
     }
@@ -205,7 +206,7 @@ class Exporter(private val context: Context) {
         }
 
         fun close() {
-            canvas.drawText("Pagina $number", MARGIN, A4_HEIGHT - 24f, paint(body, 9f, MUTED))
+            canvas.drawText(t("Pagina $number", "Page $number"), MARGIN, A4_HEIGHT - 24f, paint(body, 9f, MUTED))
             finish()
         }
     }

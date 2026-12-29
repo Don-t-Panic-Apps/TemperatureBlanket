@@ -11,6 +11,7 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import io.github.giuliorossetti.temperatureblanket.api.WeatherException
 import io.github.giuliorossetti.temperatureblanket.core.Aggregate
 import io.github.giuliorossetti.temperatureblanket.core.DateRange
+import io.github.giuliorossetti.temperatureblanket.core.Language
 import io.github.giuliorossetti.temperatureblanket.core.Reminder
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
 import io.github.giuliorossetti.temperatureblanket.sync.ReminderWorker
@@ -39,6 +40,7 @@ class SyncWorkerTest {
     @Before
     fun setUp() {
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
+        Language.current = Language.ITALIAN
         app.container = AppContainer(app, db, api, clock)
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
     }
@@ -111,5 +113,16 @@ class SyncWorkerTest {
         app.container.repository.markThrough(id, LocalDate.of(2026, 12, 27))
         remind()
         assertEquals("in pari non disturba", emptyList<String>(), takeTexts())
+    }
+
+    @Test
+    fun `la notifica parla la lingua scelta`() = runBlocking {
+        create()
+        work()
+        takeTexts()
+        Language.current = Language.ENGLISH
+        clock.advanceDays(1)
+        work()
+        assertEquals("Monday 28 December 2026, 8 degrees: it's time for dusty blue.", takeTexts().single())
     }
 }

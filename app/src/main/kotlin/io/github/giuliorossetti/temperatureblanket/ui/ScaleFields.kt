@@ -1,5 +1,6 @@
 package io.github.giuliorossetti.temperatureblanket.ui
 
+import io.github.giuliorossetti.temperatureblanket.core.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -97,23 +98,23 @@ data class ScaleDraft(
 fun ScaleFields(draft: ScaleDraft, active: ScaleDefinition?, open: Boolean, onChange: (ScaleDraft) -> Unit) {
     val absolute = draft.type == ScaleType.ABSOLUTE
     RampSection(draft, onChange)
-    Section("Come scelgo il colore di un giorno?") {
+    Section(t("Come scelgo il colore di un giorno?", "How shall I pick a day's colour?")) {
         Choices(ScaleType.entries, draft.type, Texts::scaleType) {
             if (it != draft.type) onChange(draft.withType(it, active))
         }
         Muted(
-            if (absolute) "Freddo è blu, caldo è rosso: il lavoro racconta le stagioni."
-            else "Un gennaio mite diventa caldo, un luglio fresco diventa freddo: il lavoro racconta le sorprese.",
+            if (absolute) t("Freddo è blu, caldo è rosso: il lavoro racconta le stagioni.", "Cold is blue, warm is red: your project tells the story of the seasons.")
+            else t("Un gennaio mite diventa caldo, un luglio fresco diventa freddo: il lavoro racconta le sorprese.", "A mild January turns warm, a cool July turns cold: your project tells the story of the surprises."),
         )
     }
-    Tucked("Regola i colori uno per uno", open) {
+    Tucked(t("Regola i colori uno per uno", "Adjust the colours one by one"), open) {
         BandsSection(draft, onChange)
         if (absolute) UniformSection(draft, onChange) else HistorySection(draft, onChange)
     }
 }
 
 @Composable
-private fun RampSection(draft: ScaleDraft, onChange: (ScaleDraft) -> Unit) = Section("Scegli i gomitoli") {
+private fun RampSection(draft: ScaleDraft, onChange: (ScaleDraft) -> Unit) = Section(t("Scegli i gomitoli", "Choose your balls of yarn")) {
     val selected = ColorRamp.of(draft.colors)
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -143,35 +144,35 @@ private fun RampSection(draft: ScaleDraft, onChange: (ScaleDraft) -> Unit) = Sec
             }
         }
     }
-    if (selected == null) Muted("Questi colori li hai scelti tu. Se tocchi un gruppo li sostituisco.")
+    if (selected == null) Muted(t("Questi colori li hai scelti tu. Se tocchi un gruppo li sostituisco.", "You picked these colours yourself. If you tap a group, I'll replace them."))
 }
 
 @Composable
-private fun BandsSection(draft: ScaleDraft, onChange: (ScaleDraft) -> Unit) = Section("${draft.colors.size} colori") {
+private fun BandsSection(draft: ScaleDraft, onChange: (ScaleDraft) -> Unit) = Section(t("${draft.colors.size} colori", "${draft.colors.size} colours")) {
     var editing by remember { mutableStateOf<Int?>(null) }
     val absolute = draft.type == ScaleType.ABSOLUTE
     Muted(
-        if (absolute) "Tocca un gomitolo per cambiarlo. Accanto trovi i gradi da cui comincia."
-        else "Tocca un gomitolo per cambiarlo. Accanto trovi il percentile da cui comincia, fra 0 e 100: 50 è un giorno normale.",
+        if (absolute) t("Tocca un gomitolo per cambiarlo. Accanto trovi i gradi da cui comincia.", "Tap a ball to change it. Next to it are the degrees where it starts.")
+        else t("Tocca un gomitolo per cambiarlo. Accanto trovi il percentile da cui comincia, fra 0 e 100: 50 è un giorno normale.", "Tap a ball to change it. Next to it is the percentile where it starts, from 0 to 100: 50 is an ordinary day."),
     )
-    AddBand("Aggiungi un colore più freddo", draft.edit(BandEditor::addBelow), onChange)
+    AddBand(t("Aggiungi un colore più freddo", "Add a colder colour"), draft.edit(BandEditor::addBelow), onChange)
     val names = remember(draft.colors) { ColorNames.of(draft.colors) }
     draft.colors.forEachIndexed { index, color ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             YarnBall(
                 color, "",
                 Modifier.size(52.dp).clickable(role = Role.Button) { editing = index }
-                    .semantics { contentDescription = "Cambia ${names[index]}" },
+                    .semantics { contentDescription = t("Cambia ${names[index]}", "Change ${names[index]}") },
             )
             if (index == 0) {
-                Text("${Texts.capitalize(names[0])}, tutto quello che sta sotto", Modifier.weight(1f))
+                Text(t("${Texts.capitalize(names[0])}, tutto quello che sta sotto", "${Texts.capitalize(names[0])}, everything below"), Modifier.weight(1f))
             } else {
                 SoftField(
                     draft.boundaries[index - 1],
                     { text ->
                         onChange(draft.copy(boundaries = draft.boundaries.toMutableList().also { it[index - 1] = text }))
                     },
-                    "${Texts.capitalize(names[index])}, da",
+                    t("${Texts.capitalize(names[index])}, da", "${Texts.capitalize(names[index])}, from"),
                     Modifier.weight(1f),
                     isError = Texts.parseNumber(draft.boundaries[index - 1]) == null,
                 )
@@ -179,9 +180,9 @@ private fun BandsSection(draft: ScaleDraft, onChange: (ScaleDraft) -> Unit) = Se
             BandMenu(index, names[index], draft, onChange)
         }
     }
-    AddBand("Aggiungi un colore più caldo", draft.edit(BandEditor::addAbove), onChange)
-    if (draft.colors.size == Bands.MAX_BANDS) Muted("Più di ${Bands.MAX_BANDS} colori diventano difficili da distinguere.")
-    TextButton({ onChange(ScaleDraft(ScaleDefinition.preset(draft.type))) }) { Text("Torna a quelli di partenza") }
+    AddBand(t("Aggiungi un colore più caldo", "Add a warmer colour"), draft.edit(BandEditor::addAbove), onChange)
+    if (draft.colors.size == Bands.MAX_BANDS) Muted(t("Più di ${Bands.MAX_BANDS} colori diventano difficili da distinguere.", "More than ${Bands.MAX_BANDS} colours are hard to tell apart."))
+    TextButton({ onChange(ScaleDraft(ScaleDefinition.preset(draft.type))) }) { Text(t("Torna a quelli di partenza", "Back to the original ones")) }
 
     editing?.let { index ->
         ColorDialog(draft.colors[index], onDismiss = { editing = null }) { chosen ->
@@ -199,7 +200,7 @@ private fun AddBand(label: String, result: ScaleDraft?, onChange: (ScaleDraft) -
 @Composable
 private fun BandMenu(index: Int, name: String, draft: ScaleDraft, onChange: (ScaleDraft) -> Unit) = Box {
     var open by remember { mutableStateOf(false) }
-    ActionIcon(R.drawable.ic_more, "Altro su $name") { open = true }
+    ActionIcon(R.drawable.ic_more, t("Altro su $name", "More about $name")) { open = true }
     DropdownMenu(open, { open = false }) {
         @Composable
         fun entry(label: String, result: ScaleDraft?) = DropdownMenuItem(
@@ -210,42 +211,42 @@ private fun BandMenu(index: Int, name: String, draft: ScaleDraft, onChange: (Sca
                 result?.let(onChange)
             },
         )
-        entry("Dividi in due", draft.edit { BandEditor.split(it, index) })
-        entry("Togli", draft.edit { BandEditor.remove(it, index) })
+        entry(t("Dividi in due", "Split in two"), draft.edit { BandEditor.split(it, index) })
+        entry(t("Togli", "Remove"), draft.edit { BandEditor.remove(it, index) })
     }
 }
 
 @Composable
-private fun UniformSection(draft: ScaleDraft, onChange: (ScaleDraft) -> Unit) = Section("Falli tutti uguali") {
+private fun UniformSection(draft: ScaleDraft, onChange: (ScaleDraft) -> Unit) = Section(t("Falli tutti uguali", "Make them all equal")) {
     var from by remember { mutableStateOf("0") }
     var to by remember { mutableStateOf("35") }
     var width by remember { mutableStateOf("5") }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SoftField(from, { from = it }, "Da", Modifier.weight(1f))
+        SoftField(from, { from = it }, t("Da", "From"), Modifier.weight(1f))
         SoftField(to, { to = it }, "A", Modifier.weight(1f))
-        SoftField(width, { width = it }, "Ogni", Modifier.weight(1f))
+        SoftField(width, { width = it }, t("Ogni", "Every"), Modifier.weight(1f))
     }
     val result = BandEditor.uniform(
         draft.toDefinition(),
         Texts.parseNumber(from) ?: Double.NaN, Texts.parseNumber(to) ?: Double.NaN, Texts.parseNumber(width) ?: Double.NaN,
     )
-    SoftButton(if (result == null) "Prepara i colori" else "Prepara ${result.colors.size} colori", enabled = result != null) {
+    SoftButton(if (result == null) t("Prepara i colori", "Get the colours ready") else t("Prepara ${result.colors.size} colori", "Get ${result.colors.size} colours ready"), enabled = result != null) {
         result?.let { onChange(draft.copy(boundaries = it.boundaries.map(Texts::number), colors = it.colors)) }
     }
     Muted(
-        if (result == null) "Scrivi i gradi dal più freddo al più caldo, per non più di ${Bands.MAX_BANDS} colori."
-        else "Un colore ogni tanti gradi, al posto di quelli di adesso.",
+        if (result == null) t("Scrivi i gradi dal più freddo al più caldo, per non più di ${Bands.MAX_BANDS} colori.", "Write the degrees from the coldest to the warmest, for no more than ${Bands.MAX_BANDS} colours.")
+        else t("Un colore ogni tanti gradi, al posto di quelli di adesso.", "One colour every so many degrees, instead of the ones you have now."),
     )
 }
 
 @Composable
-private fun HistorySection(draft: ScaleDraft, onChange: (ScaleDraft) -> Unit) = Section("Che cosa è il solito?") {
+private fun HistorySection(draft: ScaleDraft, onChange: (ScaleDraft) -> Unit) = Section(t("Che cosa è il solito?", "What does “usual” mean?")) {
     val numeric = KeyboardOptions(keyboardType = KeyboardType.Number)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SoftField(draft.years, { onChange(draft.copy(years = it)) }, "Anni passati", Modifier.weight(1f), keyboard = numeric)
-        SoftField(draft.window, { onChange(draft.copy(window = it)) }, "Giorni vicini", Modifier.weight(1f), keyboard = numeric)
+        SoftField(draft.years, { onChange(draft.copy(years = it)) }, t("Anni passati", "Past years"), Modifier.weight(1f), keyboard = numeric)
+        SoftField(draft.window, { onChange(draft.copy(window = it)) }, t("Giorni vicini", "Days around it"), Modifier.weight(1f), keyboard = numeric)
     }
-    Muted("Confronto ogni giorno con quelli dello stesso periodo negli anni passati.")
+    Muted(t("Confronto ogni giorno con quelli dello stesso periodo negli anni passati.", "I compare each day with the same time of year in the past."))
 }
 
 private val swatches: List<Int> = Palette.coldToWarm(9) + ColorRamp.RAINBOW.colors(7) + listOf(
@@ -258,7 +259,7 @@ private fun ColorDialog(initial: Int, onDismiss: () -> Unit, onChoose: (Int) -> 
     val parsed = Palette.fromHex(text)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Che colore ci mettiamo?") },
+        title = { Text(t("Che colore ci mettiamo?", "Which colour goes here?")) },
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
@@ -276,10 +277,10 @@ private fun ColorDialog(initial: Int, onDismiss: () -> Unit, onChoose: (Int) -> 
                         )
                     }
                 }
-                SoftField(text, { text = it }, "O scrivi un codice colore", isError = parsed == null)
+                SoftField(text, { text = it }, t("O scrivi un codice colore", "Or type a colour code"), isError = parsed == null)
             }
         },
-        confirmButton = { TextButton({ parsed?.let(onChoose) }, enabled = parsed != null) { Text("Questo") } },
-        dismissButton = { TextButton(onDismiss) { Text("Annulla") } },
+        confirmButton = { TextButton({ parsed?.let(onChoose) }, enabled = parsed != null) { Text(t("Questo", "This one")) } },
+        dismissButton = { TextButton(onDismiss) { Text(t("Annulla", "Cancel")) } },
     )
 }

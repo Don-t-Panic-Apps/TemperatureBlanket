@@ -1,5 +1,6 @@
 package io.github.giuliorossetti.temperatureblanket.data
 
+import io.github.giuliorossetti.temperatureblanket.core.t
 import android.content.ContentValues
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
@@ -98,7 +99,7 @@ class Backup(
         } catch (e: Exception) {
             val used = repository.photos()
             added.filter { it.name !in used }.forEach { it.delete() }
-            throw e as? BackupException ?: BackupException("Il file non è una copia di sicurezza leggibile.", e)
+            throw e as? BackupException ?: BackupException(t("Il file non è una copia di sicurezza leggibile.", "I can't read this file as a backup."), e)
         }
         photos.prune(repository.photos())
     }
@@ -113,7 +114,7 @@ class Backup(
         val ids = dao.allCalendars().onEach { it.period }.mapTo(HashSet()) { it.id }
         val problem = dao.allScales().firstNotNullOfOrNull { it.definition.problem() }
             ?: dao.allBlankets().firstNotNullOfOrNull { it.toSpec().problem() }
-        if (problem != null || dao.allScales().any { it.calendarId !in ids }) throw BackupException("La copia è danneggiata.")
+        if (problem != null || dao.allScales().any { it.calendarId !in ids }) throw BackupException(t("La copia è danneggiata.", "The backup is damaged."))
     }
 
     private fun unpack(input: InputStream, added: MutableList<File>): JSONObject {
@@ -135,9 +136,9 @@ class Backup(
             }
         }
         val content = json?.takeIf { it.optString("format") == FORMAT }
-            ?: throw BackupException("Questo file non è una copia di Temperature Blanket.")
+            ?: throw BackupException(t("Questo file non è una copia di Temperature Blanket.", "This file isn't a Temperature Blanket backup."))
         if (content.getInt("schema") > AppDatabase.VERSION) {
-            throw BackupException("La copia viene da una versione più recente: aggiorna prima l'app.")
+            throw BackupException(t("La copia viene da una versione più recente: aggiorna prima l'app.", "The backup comes from a newer version: update the app first."))
         }
         return content.getJSONObject("tables")
     }

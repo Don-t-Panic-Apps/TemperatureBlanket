@@ -11,6 +11,7 @@ App Android nativa per chi lavora a maglia o all'uncinetto una coperta delle tem
 - **Anteprima della coperta** fino all'ultimo giorno colorato, con la prossima riga da lavorare e il codice del colore da copiare. "Immagina il resto" completa i giorni futuri con i colori dell'anno scorso.
 - **Quattro modelli**: coperta, sciarpa, cappellino e «modello mio», per seguire uno schema proprio (un maglione, uno scialle) con i colori del tempo. Una riga ogni giorno oppure ogni settimana, misure proposte o libere.
 - **Punti da avviare** e punti per riga, anche mentre lavori, con la riga a cui sei arrivato. Con un tuo campione diventano precisi.
+- **Italiano e inglese**: segue la lingua del telefono (inglese per tutte le altre) o quella scelta nelle impostazioni.
 - **Stima dei gomitoli** per colore, partendo da misure proposte e dagli anni passati nella stessa località. La lista si può condividere.
 - **Tinte in commercio**: confronta i colori della coperta con oltre 5.000 tinte di 91 filati, sceglie le più vicine in una sola linea e apre pagina del produttore, rivenditori e ricerca fra i negozi.
 - **Località** da ricerca, da posizione approssimativa letta una sola volta, o da coordinate. Non serve mai la posizione in background.
@@ -75,6 +76,9 @@ La CI (`.github/workflows/ci.yml`) esegue test, lint e build a ogni push e pubbl
 | `app/data` | Database Room e `CalendarRepository`, che unisce dati, scala e marcature per la UI |
 | `app/sync` | `SyncEngine` (che cosa manca e come ottenerlo), WorkManager, notifiche |
 | `app/ui` | Jetpack Compose e Material 3 |
+| `sito` | Il sito dell'app, generato da `sito/genera.py` con le schermate prodotte dai test |
+
+I testi stanno accanto al codice che li usa, con `t("italiano", "inglese")`. Per aggiungere una lingua servono una voce in `Language` e il testo in ogni `t`.
 
 Nel database sono separati calendario, località, dati orari, statistiche per fonte, scala con le sue soglie, stato di acquisizione, storico giornaliero e marcature. Fascia e colore **non sono salvati**: derivano da statistiche e scala, perciò non possono disallinearsi.
 

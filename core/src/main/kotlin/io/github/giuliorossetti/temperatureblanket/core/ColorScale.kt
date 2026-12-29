@@ -25,16 +25,16 @@ data class ScaleDefinition(
     /** Primo problema riscontrato, oppure null se la definizione è valida. */
     fun problem(): String? = when {
         colors.size !in Bands.MIN_BANDS..Bands.MAX_BANDS ->
-            "Le fasce devono essere fra ${Bands.MIN_BANDS} e ${Bands.MAX_BANDS}."
-        boundaries.size != colors.size - 1 -> "Serve un limite fra ogni coppia di fasce."
-        boundaries.any { !it.isFinite() } -> "Ogni limite deve essere un numero."
-        boundaries.zipWithNext().any { (a, b) -> a >= b } -> "I limiti devono essere in ordine crescente."
+            t("Le fasce devono essere fra ${Bands.MIN_BANDS} e ${Bands.MAX_BANDS}.", "You need between ${Bands.MIN_BANDS} and ${Bands.MAX_BANDS} colours.")
+        boundaries.size != colors.size - 1 -> t("Serve un limite fra ogni coppia di fasce.", "There must be a limit between each pair of colours.")
+        boundaries.any { !it.isFinite() } -> t("Ogni limite deve essere un numero.", "Each limit must be a number.")
+        boundaries.zipWithNext().any { (a, b) -> a >= b } -> t("I limiti devono essere in ordine crescente.", "The limits must go up in order.")
         type == ScaleType.SEASONAL_PERCENTILE && boundaries.any { it <= 0.0 || it >= 100.0 } ->
-            "I percentili devono essere compresi fra 0 e 100, estremi esclusi."
+            t("I percentili devono essere compresi fra 0 e 100, estremi esclusi.", "Percentiles must be between 0 and 100, not including either end.")
         type == ScaleType.SEASONAL_PERCENTILE && historyYears !in 1..MAX_HISTORY_YEARS ->
-            "Lo storico deve essere fra 1 e $MAX_HISTORY_YEARS anni."
+            t("Lo storico deve essere fra 1 e $MAX_HISTORY_YEARS anni.", "Past years must be between 1 and $MAX_HISTORY_YEARS.")
         type == ScaleType.SEASONAL_PERCENTILE && windowDays !in 0..MAX_WINDOW_DAYS ->
-            "La finestra stagionale deve essere fra 0 e $MAX_WINDOW_DAYS giorni."
+            t("La finestra stagionale deve essere fra 0 e $MAX_WINDOW_DAYS giorni.", "The days around it must be between 0 and $MAX_WINDOW_DAYS.")
         else -> null
     }
 
@@ -63,15 +63,17 @@ data class ScaleDefinition(
 }
 
 /** Palette dal freddo al caldo: i colori intermedi sono interpolati per qualsiasi numero di fasce. */
-enum class ColorRamp(val label: String, private vararg val anchors: Int) {
+enum class ColorRamp(private val italian: String, private val english: String, private vararg val anchors: Int) {
     /** Derivata da ColorBrewer RdYlBu, leggibile anche con daltonismo rosso-verde. */
-    COLD_WARM("Inverno ed estate", 0x2F5DA8, 0x6FA3D4, 0xB5D9E8, 0xFBF0B9, 0xF9C46B, 0xEE7F4B, 0xBF2F35),
-    RAINBOW("Arcobaleno", 0x5E4FA2, 0x3288BD, 0x66C2A5, 0xE6F598, 0xFEE08B, 0xF46D43, 0x9E0142),
-    VIRIDIS("Bosco e lago", 0x440154, 0x3B528B, 0x21918C, 0x5EC962, 0xFDE725),
-    PASTEL("Zucchero filato", 0xA9B8E8, 0xB9DDEB, 0xD3EBD0, 0xFBF3C7, 0xFAD5B0, 0xF4B0A8),
-    NATURAL("Lana naturale", 0x3B4A5A, 0x7C93A3, 0xC9CFC8, 0xE9DDC3, 0xD3A56F, 0xA5613A, 0x5E2B20),
-    BLUES("Mare", 0xE6F0FA, 0x9CC3E6, 0x4A86C5, 0x12355B),
+    COLD_WARM("Inverno ed estate", "Winter and summer", 0x2F5DA8, 0x6FA3D4, 0xB5D9E8, 0xFBF0B9, 0xF9C46B, 0xEE7F4B, 0xBF2F35),
+    RAINBOW("Arcobaleno", "Rainbow", 0x5E4FA2, 0x3288BD, 0x66C2A5, 0xE6F598, 0xFEE08B, 0xF46D43, 0x9E0142),
+    VIRIDIS("Bosco e lago", "Woods and lake", 0x440154, 0x3B528B, 0x21918C, 0x5EC962, 0xFDE725),
+    PASTEL("Zucchero filato", "Candyfloss", 0xA9B8E8, 0xB9DDEB, 0xD3EBD0, 0xFBF3C7, 0xFAD5B0, 0xF4B0A8),
+    NATURAL("Lana naturale", "Natural wool", 0x3B4A5A, 0x7C93A3, 0xC9CFC8, 0xE9DDC3, 0xD3A56F, 0xA5613A, 0x5E2B20),
+    BLUES("Mare", "Sea", 0xE6F0FA, 0x9CC3E6, 0x4A86C5, 0x12355B),
     ;
+
+    val label: String get() = t(italian, english)
 
     fun colors(count: Int): List<Int> = Palette.interpolate(anchors, count)
 

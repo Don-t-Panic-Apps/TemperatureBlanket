@@ -1,5 +1,6 @@
 package io.github.giuliorossetti.temperatureblanket
 
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -29,10 +30,12 @@ import io.github.giuliorossetti.temperatureblanket.core.BlanketSizes
 import io.github.giuliorossetti.temperatureblanket.core.BlanketSpec
 import io.github.giuliorossetti.temperatureblanket.core.ColorRamp
 import io.github.giuliorossetti.temperatureblanket.core.DateRange
+import io.github.giuliorossetti.temperatureblanket.core.Language
 import io.github.giuliorossetti.temperatureblanket.core.LocalDays
 import io.github.giuliorossetti.temperatureblanket.core.Model
 import io.github.giuliorossetti.temperatureblanket.core.Pattern
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
+import io.github.giuliorossetti.temperatureblanket.core.t
 import io.github.giuliorossetti.temperatureblanket.ui.BlanketApp
 import io.github.giuliorossetti.temperatureblanket.ui.BlanketTheme
 import io.github.giuliorossetti.temperatureblanket.ui.DayDetailContent
@@ -44,6 +47,7 @@ import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -55,6 +59,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -385,6 +390,112 @@ class ScreenshotTest {
         compose.onNodeWithText("Mai").performClick()
         compose.waitForIdle()
         assertTrue(!container.reminders.current.enabled)
+    }
+
+    @Test
+    fun `si cambia lingua dalle impostazioni`() {
+        var changed = 0
+        compose.setContent { BlanketTheme { BlanketApp(container, null, onRequestHandled = {}, onLanguageChanged = { changed++ }) } }
+        compose.onNodeWithContentDescription("Impostazioni").performClick()
+        compose.onNodeWithText("English").performScrollTo().performClick()
+        compose.waitUntil(10_000) { changed == 1 }
+        assertEquals(Language.ENGLISH, Language.current)
+        assertEquals(Language.ENGLISH, AppLanguage.chosen(app))
+        // La schermata rinasce nella lingua scelta, anche per i componenti di sistema.
+        val activity = Robolectric.buildActivity(MainActivity::class.java).create().get()
+        assertEquals("en", activity.resources.configuration.locales[0].language)
+        AppLanguage.choose(app, null)
+        assertEquals(Language.ITALIAN, Language.current)
+        AppLanguage.apply(app, Configuration().apply { setLocale(Locale.FRENCH) })
+        assertEquals(Language.ENGLISH, Language.current)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rGB-w360dp-h1400dp-xhdpi", fontScale = 1.3f)
+    fun `inglese sullo schermo stretto`() {
+        val id = seed(ScaleDefinition.absolutePreset)
+        runBlocking { container.engine.prepareEstimate(id) }
+        show(id)
+        waitForText("The last few days")
+        shoot("30-en-project")
+        compose.onNodeWithText("Diary").performClick()
+        waitForText("December 2026")
+        shoot("31-en-diary")
+        compose.onNodeWithText("Basket").performClick()
+        waitForText("Share the shopping list")
+        shoot("32-en-basket")
+        compose.onNodeWithText("Hat").performScrollTo().performClick()
+        waitForText("Yarn, stitch and swatch")
+        compose.onNodeWithText("Yarn, stitch and swatch").performScrollTo().performClick()
+        shoot("33-en-basket-open")
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        waitForText("Which language shall we speak?")
+        shoot("34-en-settings")
+    }
+
+    @Test
+    @Config(qualifiers = "it-rIT-w400dp-h840dp-xhdpi")
+    fun `schermate italiane per il sito`() = siteScreens("it")
+
+    @Test
+    @Config(qualifiers = "en-rGB-w400dp-h840dp-xhdpi")
+    fun `schermate inglesi per il sito`() = siteScreens("en")
+
+    /** Le immagini mostrate dal sito: vengono dall'app vera, così non invecchiano. */
+    private fun siteScreens(language: String) {
+        assertEquals(language, Language.current.tag)
+        val year = DateRange(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31))
+        val name = t("Il nostro 2026", "Our 2026")
+        val id = runBlocking {
+            val repository = container.repository
+            val id = repository.create(FakeWeather.PISA, year, Aggregate.MEAN, ScaleDefinition.absolutePreset, name)
+            val hat = repository.create(
+                FakeWeather.PISA, year, Aggregate.MEAN, ScaleDefinition.absolutePreset, t("Berretto di Nina", "Nina's hat"),
+                BlanketSizes.default(365, Model.HAT),
+            )
+            for (project in listOf(id, hat)) {
+                container.engine.sync(project)
+                repository.markSeen(project)
+            }
+            repository.markThrough(id, LocalDate.of(2026, 12, 23))
+            repository.markThrough(hat, LocalDate.of(2026, 11, 20))
+            repository.setMemory(id, LocalDate.of(2026, 12, 8), t("Prima neve sulla torre", "First snow on the tower"), null)
+            container.engine.prepareEstimate(id)
+            id
+        }
+        fun save(screen: String) = shoot("sito/$language/$screen")
+        fun back() = compose.onNodeWithContentDescription(t("Indietro", "Back")).performClick()
+        show()
+        waitForText(name)
+        save("casa")
+        compose.onNodeWithText(t("Nuovo lavoro", "New project")).performClick()
+        compose.onNode(hasText(t("Città", "Town")) and hasSetTextAction()).performTextInput("Pisa")
+        compose.onNodeWithText(t("Cerca", "Search")).performClick()
+        waitForText("Toscana, Italia")
+        compose.onNodeWithText("Toscana, Italia").performClick()
+        repeat(2) { compose.onNodeWithText(t("Avanti", "Next")).performClick() }
+        waitForText(t("Che cosa ne facciamo?", "What shall we make?"))
+        save("modelli")
+        repeat(3) { back() }
+        waitForText(name)
+        compose.onNodeWithText(name).performClick()
+        waitForText(t("Gli ultimi giorni", "The last few days"))
+        save("coperta")
+        compose.onNodeWithText(t("Mi metto a lavorare", "Let's get stitching")).performScrollTo().performClick()
+        waitForText(t("Al lavoro", "Stitching time"))
+        save("lavoro")
+        back()
+        compose.onNodeWithText(t("Diario", "Diary")).performClick()
+        waitForText(t("Dicembre 2026", "December 2026"))
+        save("diario")
+        compose.onNodeWithText(t("Cestino", "Basket")).performClick()
+        waitForText(t("Condividi la lista della spesa", "Share the shopping list"))
+        save("cestino")
+        compose.onNodeWithText(t("Cerca la lana", "Find the yarn")).performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText(t("Usa ", "Use "), substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        save("lana")
+        assertTrue(runBlocking { container.repository.observe(id).first()!! }.rows.size > 350)
     }
 
     @Test

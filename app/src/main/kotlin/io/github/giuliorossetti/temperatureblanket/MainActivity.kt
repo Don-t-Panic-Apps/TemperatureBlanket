@@ -1,5 +1,6 @@
 package io.github.giuliorossetti.temperatureblanket
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -22,6 +23,8 @@ private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 class MainActivity : ComponentActivity() {
     private var requestedCalendar by mutableStateOf<Long?>(null)
 
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLanguage.wrap(newBase))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -29,7 +32,7 @@ class MainActivity : ComponentActivity() {
         val container = (application as BlanketApplication).container
         setContent {
             BlanketTheme {
-                BlanketApp(container, requestedCalendar, onRequestHandled = { requestedCalendar = null })
+                BlanketApp(container, requestedCalendar, onRequestHandled = { requestedCalendar = null }, onLanguageChanged = ::recreate)
             }
         }
         lifecycleScope.launch {
