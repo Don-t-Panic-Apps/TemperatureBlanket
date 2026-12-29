@@ -91,6 +91,15 @@ interface CalendarDao {
     @Query("UPDATE calendar SET monitoring = 'ACTIVE' WHERE id = :id AND monitoring = 'COMPLETED'")
     suspend fun reopen(id: Long)
 
+    // Letture complete, per controllare una copia di sicurezza prima di accettarla.
+    @Query("SELECT * FROM location") suspend fun allLocations(): List<LocationEntity>
+    @Query("SELECT * FROM calendar") suspend fun allCalendars(): List<CalendarEntity>
+    @Query("SELECT * FROM scale") suspend fun allScales(): List<ScaleEntity>
+    @Query("SELECT * FROM scale_threshold") suspend fun allThresholds(): List<ScaleThresholdEntity>
+    @Query("SELECT * FROM blanket") suspend fun allBlankets(): List<BlanketEntity>
+    @Query("SELECT * FROM day_acquisition") suspend fun allDays(): List<DayAcquisitionEntity>
+    @Query("SELECT * FROM day_statistics") suspend fun allStatistics(): List<DayStatisticsEntity>
+
     @Upsert suspend fun upsertStash(stash: YarnStashEntity)
 
     @Query("SELECT * FROM yarn_stash WHERE calendarId = :calendarId")

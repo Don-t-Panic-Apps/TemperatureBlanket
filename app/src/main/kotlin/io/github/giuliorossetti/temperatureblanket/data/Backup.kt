@@ -15,7 +15,6 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -92,8 +91,7 @@ class Backup(
                         sql.insert(table, SQLiteDatabase.CONFLICT_ABORT, values(rows.getJSONObject(i), columns))
                     }
                 }
-                // Rilegge tutto come farebbe l'app: un valore incomprensibile annulla il ripristino.
-                for (id in repository.observeIds().first()) repository.observe(id).first()
+                verify()
             }
         } catch (e: CancellationException) {
             throw e
@@ -103,6 +101,19 @@ class Backup(
             throw e as? BackupException ?: BackupException("Il file non è una copia di sicurezza leggibile.", e)
         }
         photos.prune(repository.photos())
+    }
+
+    /** Rilegge tutto come farebbe l'app: un valore incomprensibile annulla il ripristino. */
+    private suspend fun verify() {
+        val dao = db.calendars()
+        dao.allLocations().forEach { it.zone }
+        dao.allThresholds()
+        dao.allDays()
+        dao.allStatistics()
+        val ids = dao.allCalendars().onEach { it.period }.mapTo(HashSet()) { it.id }
+        val problem = dao.allScales().firstNotNullOfOrNull { it.definition.problem() }
+            ?: dao.allBlankets().firstNotNullOfOrNull { it.toSpec().problem() }
+        if (problem != null || dao.allScales().any { it.calendarId !in ids }) throw BackupException("La copia è danneggiata.")
     }
 
     private fun unpack(input: InputStream, added: MutableList<File>): JSONObject {
