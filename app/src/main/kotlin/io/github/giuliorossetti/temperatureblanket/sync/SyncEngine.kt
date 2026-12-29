@@ -299,7 +299,8 @@ class SyncEngine(
                 val year = DateRange(LocalDate.of(years[index], 1, 1), LocalDate.of(years[index], 12, 31))
                 val source = location.archiveSource
                 val saved = weather.history(location.id, source, year.start, year.end)
-                if (saved.size.toLong() < year.days) {
+                // Lo storico salvato dalle prime versioni non ha minima e massima: si riscarica.
+                if (saved.count { !it.complete || it.min != null } < year.days) {
                     val utc = LocalDays.utcDatesCovering(year, location.zone)
                     val samples = api.archive(location.latitude, location.longitude, utc, source)
                     if (samples.isEmpty() && source == DataSource.ERA5_LAND) {
@@ -322,7 +323,7 @@ class SyncEngine(
 
         private fun historyDay(location: LocationEntity, source: DataSource, date: LocalDate, samples: Map<Long, Double>) =
             LocalDays.statistics(date, location.zone, samples).let {
-                HistoryDayEntity(location.id, source, date, it?.mean, it?.median, it?.iqrMean, it?.isComplete == true)
+                HistoryDayEntity(location.id, source, date, it?.mean, it?.median, it?.iqrMean, it?.isComplete == true, it?.min, it?.max)
             }
 
         /** Congela le soglie di tutti gli aggregati, così cambiarli non richiede una nuova calibrazione. */

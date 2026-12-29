@@ -37,8 +37,10 @@ class Converters {
         DayMarkEntity::class,
         BlanketEntity::class,
         YarnShadeEntity::class,
+        YarnStashEntity::class,
+        DayMemoryEntity::class,
     ],
-    version = 3,
+    version = AppDatabase.VERSION,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -47,6 +49,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun weather(): WeatherDao
 
     companion object {
+        const val VERSION = 4
         const val NAME = "blanket.db"
 
         /** Aggiunge le misure della coperta; i calendari esistenti restano intatti. */
@@ -69,7 +72,27 @@ abstract class AppDatabase : RoomDatabase() {
             )
         }
 
+        /** Aggiunge disegni, scorta e ricordi. */
+        private val addPatternsAndMemories = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `blanket` ADD COLUMN `pattern` TEXT NOT NULL DEFAULT 'ROWS'")
+                db.execSQL("ALTER TABLE `blanket` ADD COLUMN `squareCm` INTEGER NOT NULL DEFAULT 10")
+                db.execSQL("ALTER TABLE `history_day` ADD COLUMN `min` REAL")
+                db.execSQL("ALTER TABLE `history_day` ADD COLUMN `max` REAL")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `yarn_stash` (`calendarId` INTEGER NOT NULL, `color` INTEGER NOT NULL, " +
+                        "`balls` INTEGER NOT NULL, PRIMARY KEY(`calendarId`, `color`), " +
+                        "FOREIGN KEY(`calendarId`) REFERENCES `calendar`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `day_memory` (`calendarId` INTEGER NOT NULL, `date` INTEGER NOT NULL, " +
+                        "`note` TEXT NOT NULL, `photo` TEXT, PRIMARY KEY(`calendarId`, `date`), " +
+                        "FOREIGN KEY(`calendarId`) REFERENCES `calendar`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+            }
+        }
+
         fun open(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, NAME).addMigrations(addBlanket, addShades).build()
+            Room.databaseBuilder(context, AppDatabase::class.java, NAME).addMigrations(addBlanket, addShades, addPatternsAndMemories).build()
     }
 }

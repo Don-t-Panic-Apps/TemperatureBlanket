@@ -15,6 +15,10 @@ import io.github.giuliorossetti.temperatureblanket.core.SeasonalPercentiles
 import io.github.giuliorossetti.temperatureblanket.core.ShadeMatch
 import io.github.giuliorossetti.temperatureblanket.core.YarnEstimate
 import io.github.giuliorossetti.temperatureblanket.core.YarnEstimator
+import io.github.giuliorossetti.temperatureblanket.core.BandYarn
+import io.github.giuliorossetti.temperatureblanket.core.Pattern
+import io.github.giuliorossetti.temperatureblanket.core.Stash
+import io.github.giuliorossetti.temperatureblanket.core.WorkRun
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
@@ -56,6 +60,9 @@ data class DayView(
     /** Presente solo se il giorno è completo e la scala è pronta. */
     val band: Int?,
     val color: Int?,
+    /** Fasce da lavorare quel giorno: una, oppure minima e massima. */
+    val bands: List<Int> = listOfNotNull(band),
+    val colors: List<Int> = listOfNotNull(color),
 )
 
 data class CalendarView(
@@ -67,12 +74,30 @@ data class CalendarView(
     val blanket: BlanketSpec,
     /** Tinte scelte, per colore della scala. */
     val shades: Map<Int, YarnShadeEntity>,
+    /** Gomitoli comprati, per colore. */
+    val stash: Map<Int, Int>,
+    val memories: Map<LocalDate, DayMemoryEntity>,
 ) {
     /** Righe con un colore, in ordine di lavorazione. */
     val rows: List<DayView> = days.values.filter { it.band != null }.sortedBy { it.date }
 
     /** La prossima riga da lavorare: la prima colorata e non ancora fatta. */
     val nextRow: DayView? = rows.firstOrNull { !it.marked }
+
+    /** Righe ancora da fare, raggruppate quando il colore è lo stesso. */
+    val todo: List<WorkRun> by lazy { WorkRun.group(rows.filter { !it.marked }.map { it.date to it.bands }) }
+
+    /** Filo già lavorato, per fascia. */
+    val worked: List<Double> by lazy {
+        YarnEstimator.worked(
+            rows.filter { it.marked }.associate { it.date to it.bands }, scale?.definition?.colors?.size ?: 0, blanket,
+        )
+    }
+
+    fun stashOf(yarn: BandYarn): Stash {
+        val color = scale?.definition?.colors?.getOrNull(yarn.band)
+        return Stash.of(stash[color] ?: 0, yarn, worked.getOrElse(yarn.band) { 0.0 }, blanket)
+    }
 
     val unseen: List<LocalDate> =
         rows.filter { it.acquisition?.seen == false }.map { it.date }
@@ -117,17 +142,35 @@ class CalendarRepository(private val db: AppDatabase, private val clock: Clock =
             weather.observeDays(calendarId),
             weather.observeStatistics(calendarId),
             combine(
-                weather.observeMarks(calendarId), calendars.observeBlanket(calendarId), calendars.observeShades(calendarId), ::Triple,
+                weather.observeMarks(calendarId), calendars.observeBlanket(calendarId), calendars.observeShades(calendarId),
+                calendars.observeStash(calendarId), calendars.observeMemories(calendarId), ::Extras,
             ),
-        ) { active, candidate, days, statistics, (marks, blanket, shades) ->
+        ) { active, candidate, days, statistics, extras ->
+            val saved = extras.blanket?.toSpec() ?: BlanketSizes.default(calendar.period.days)
+            // Minima e massima si confrontano con soglie in gradi: rispetto al solito non avrebbero senso.
+            val seasonal = active?.definition?.type == ScaleType.SEASONAL_PERCENTILE
+            val blanket = if (seasonal && saved.pattern == Pattern.MIN_MAX) saved.copy(pattern = Pattern.ROWS) else saved
             CalendarView(
                 calendar, row.location, active, candidate,
-                buildDays(calendar.aggregate, active, days, statistics, marks),
-                blanket?.toSpec() ?: BlanketSizes.default(calendar.period.days),
-                shades.associateBy { it.color },
+                // I giorni fuori periodo restano nel database, nel caso le date tornino quelle di prima.
+                buildDays(
+                    calendar.aggregate, blanket.pattern, active, days.filter { it.date in calendar.period }, statistics, extras.marks,
+                ),
+                blanket,
+                extras.shades.associateBy { it.color },
+                extras.stash.associate { it.color to it.balls },
+                extras.memories.associateBy { it.date },
             )
         }
     }
+
+    private class Extras(
+        val marks: List<DayMarkEntity>,
+        val blanket: BlanketEntity?,
+        val shades: List<YarnShadeEntity>,
+        val stash: List<YarnStashEntity>,
+        val memories: List<DayMemoryEntity>,
+    )
 
     private fun resolve(scale: ScaleEntity?, aggregate: Aggregate): Flow<ResolvedScale?> = when {
         scale == null -> flowOf(null)
@@ -139,6 +182,7 @@ class CalendarRepository(private val db: AppDatabase, private val clock: Clock =
 
     private fun buildDays(
         aggregate: Aggregate,
+        pattern: Pattern,
         scale: ResolvedScale?,
         days: List<DayAcquisitionEntity>,
         statistics: List<DayStatisticsEntity>,
@@ -151,6 +195,11 @@ class CalendarRepository(private val db: AppDatabase, private val clock: Clock =
             val current = available.find { it.source == day.source }
             val value = current?.values?.value(aggregate)
             val band = if (day.isColorable && value != null) scale?.bandOf(day.date, value) else null
+            val bands = when {
+                band == null || scale == null -> emptyList()
+                pattern == Pattern.MIN_MAX -> strands(scale, day.date, current?.values?.min, current?.values?.max).orEmpty()
+                else -> listOf(band)
+            }
             day.date to DayView(
                 date = day.date,
                 acquisition = day,
@@ -162,8 +211,14 @@ class CalendarRepository(private val db: AppDatabase, private val clock: Clock =
                 value = value,
                 band = band,
                 color = band?.let { scale?.definition?.colors?.get(it) },
+                bands = bands,
+                colors = bands.mapNotNull { scale?.definition?.colors?.get(it) },
             )
         }
+    }
+
+    private fun strands(scale: ResolvedScale, date: LocalDate, min: Double?, max: Double?): List<Int>? {
+        return listOf(scale.bandOf(date, min ?: return null) ?: return null, scale.bandOf(date, max ?: return null) ?: return null)
     }
 
     suspend fun create(
@@ -253,7 +308,26 @@ class CalendarRepository(private val db: AppDatabase, private val clock: Clock =
     }
 
     /** Segna fatte tutte le righe colorate fino al giorno indicato, compreso. */
-    suspend fun markThrough(calendarId: Long, date: LocalDate) = weather.markThrough(calendarId, date, clock.instant())
+    suspend fun markThrough(calendarId: Long, date: LocalDate) {
+        val start = calendars.calendar(calendarId)?.startDate ?: return
+        weather.markThrough(calendarId, start, date, clock.instant())
+    }
+
+    /** Cambia le date. Colori e righe fatte fuori dal nuovo periodo restano da parte, non si cancellano. */
+    suspend fun setPeriod(calendarId: Long, period: DateRange) = db.withTransaction {
+        calendars.setPeriod(calendarId, period.start, period.end)
+        calendars.reopen(calendarId)
+    }
+
+    suspend fun setStash(calendarId: Long, color: Int, balls: Int) =
+        calendars.upsertStash(YarnStashEntity(calendarId, color, balls.coerceIn(0, 999)))
+
+    /** Un ricordo senza testo né foto non esiste. */
+    suspend fun setMemory(calendarId: Long, date: LocalDate, note: String, photo: String?) =
+        if (note.isBlank() && photo == null) calendars.deleteMemory(calendarId, date)
+        else calendars.upsertMemory(DayMemoryEntity(calendarId, date, note, photo))
+
+    suspend fun photos(): Set<String> = calendars.photos().toSet()
 
     suspend fun setBlanket(calendarId: Long, spec: BlanketSpec) {
         spec.problem()?.let { throw IllegalArgumentException(it) }
@@ -280,14 +354,16 @@ class CalendarRepository(private val db: AppDatabase, private val clock: Clock =
 
     private fun estimateYarn(view: CalendarView, history: List<HistoryDayEntity>): YarnEstimate? {
         val scale = view.scale ?: return null
-        val values = history.associate { it.date to it.value(view.calendar.aggregate) }
+        val days = history.associateBy { it.date }
         val years = history.groupingBy { it.date.year }.eachCount().filterValues { it >= MIN_DAYS_IN_YEAR }
             .keys.sorted().takeLast(ESTIMATE_YEARS)
         return YarnEstimator.estimate(
-            view.calendar.period, view.rows.associate { it.date to requireNotNull(it.band) },
+            view.calendar.period, view.rows.associate { it.date to it.bands },
             scale.definition.colors.size, years, view.blanket,
         ) { year, date ->
-            values[YarnEstimator.sameDay(date, year)]?.let { scale.bandOf(date, it) }
+            val day = days[YarnEstimator.sameDay(date, year)]
+            if (view.blanket.pattern == Pattern.MIN_MAX) strands(scale, date, day?.min, day?.max)
+            else day?.value(view.calendar.aggregate)?.let { scale.bandOf(date, it) }?.let(::listOf)
         }
     }
 

@@ -1,5 +1,6 @@
 package io.github.giuliorossetti.temperatureblanket.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -11,6 +12,7 @@ import io.github.giuliorossetti.temperatureblanket.core.BlanketSpec
 import io.github.giuliorossetti.temperatureblanket.core.DateRange
 import io.github.giuliorossetti.temperatureblanket.core.DayProgress
 import io.github.giuliorossetti.temperatureblanket.core.DayStatistics
+import io.github.giuliorossetti.temperatureblanket.core.Pattern
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
 import io.github.giuliorossetti.temperatureblanket.core.ScaleType
 import io.github.giuliorossetti.temperatureblanket.core.ShadeMatch
@@ -122,6 +124,9 @@ data class HistoryDayEntity(
     val median: Double?,
     val iqrMean: Double?,
     val complete: Boolean,
+    /** Assenti nello storico scaricato prima che esistesse il disegno a minima e massima. */
+    val min: Double?,
+    val max: Double?,
 ) {
     fun value(aggregate: Aggregate): Double? = when (aggregate) {
         Aggregate.MEAN -> mean
@@ -201,12 +206,15 @@ data class BlanketEntity(
     val technique: Technique,
     val ballMetres: Int,
     val sampleRowMetres: Double?,
+    @ColumnInfo(defaultValue = "ROWS") val pattern: Pattern,
+    @ColumnInfo(defaultValue = "10") val squareCm: Int,
 ) {
     constructor(calendarId: Long, spec: BlanketSpec) : this(
         calendarId, spec.widthCm, spec.rowsPerDay, spec.weight, spec.technique, spec.ballMetres, spec.sampleRowMetres,
+        spec.pattern, spec.squareCm,
     )
 
-    fun toSpec() = BlanketSpec(widthCm, rowsPerDay, weight, technique, ballMetres, sampleRowMetres)
+    fun toSpec() = BlanketSpec(widthCm, rowsPerDay, weight, technique, ballMetres, sampleRowMetres, pattern, squareCm)
 }
 
 /**
@@ -233,3 +241,19 @@ data class YarnShadeEntity(
 
     val lineName: String get() = "$brand $line"
 }
+
+/** Gomitoli comprati in tutto per un colore, compresi quelli già lavorati. */
+@Entity(
+    tableName = "yarn_stash",
+    primaryKeys = ["calendarId", "color"],
+    foreignKeys = [ForeignKey(CalendarEntity::class, ["id"], ["calendarId"], onDelete = ForeignKey.CASCADE)],
+)
+data class YarnStashEntity(val calendarId: Long, val color: Int, val balls: Int)
+
+/** Un ricordo legato a un giorno. [photo] è il nome del file nella cartella delle foto. */
+@Entity(
+    tableName = "day_memory",
+    primaryKeys = ["calendarId", "date"],
+    foreignKeys = [ForeignKey(CalendarEntity::class, ["id"], ["calendarId"], onDelete = ForeignKey.CASCADE)],
+)
+data class DayMemoryEntity(val calendarId: Long, val date: LocalDate, val note: String, val photo: String?)

@@ -85,6 +85,28 @@ interface CalendarDao {
     @Query("DELETE FROM scale WHERE id = :id")
     suspend fun deleteScale(id: Long)
 
+    @Query("UPDATE calendar SET startDate = :start, endDate = :end WHERE id = :id")
+    suspend fun setPeriod(id: Long, start: LocalDate, end: LocalDate)
+
+    @Query("UPDATE calendar SET monitoring = 'ACTIVE' WHERE id = :id AND monitoring = 'COMPLETED'")
+    suspend fun reopen(id: Long)
+
+    @Upsert suspend fun upsertStash(stash: YarnStashEntity)
+
+    @Query("SELECT * FROM yarn_stash WHERE calendarId = :calendarId")
+    fun observeStash(calendarId: Long): Flow<List<YarnStashEntity>>
+
+    @Upsert suspend fun upsertMemory(memory: DayMemoryEntity)
+
+    @Query("DELETE FROM day_memory WHERE calendarId = :calendarId AND date = :date")
+    suspend fun deleteMemory(calendarId: Long, date: LocalDate)
+
+    @Query("SELECT * FROM day_memory WHERE calendarId = :calendarId")
+    fun observeMemories(calendarId: Long): Flow<List<DayMemoryEntity>>
+
+    @Query("SELECT DISTINCT photo FROM day_memory WHERE photo IS NOT NULL")
+    suspend fun photos(): List<String>
+
     @Upsert suspend fun upsertShades(shades: List<YarnShadeEntity>)
 
     @Query("DELETE FROM yarn_shade WHERE calendarId = :calendarId")
@@ -158,9 +180,9 @@ interface WeatherDao {
 
     @Query(
         "INSERT OR IGNORE INTO day_mark (calendarId, date, markedAt) SELECT calendarId, date, :at FROM day_acquisition " +
-            "WHERE calendarId = :calendarId AND date <= :date AND coloredAt IS NOT NULL",
+            "WHERE calendarId = :calendarId AND date BETWEEN :from AND :date AND coloredAt IS NOT NULL",
     )
-    suspend fun markThrough(calendarId: Long, date: LocalDate, at: Instant)
+    suspend fun markThrough(calendarId: Long, from: LocalDate, date: LocalDate, at: Instant)
 
     @Query("DELETE FROM day_mark WHERE calendarId = :calendarId AND date = :date")
     suspend fun deleteMark(calendarId: Long, date: LocalDate)

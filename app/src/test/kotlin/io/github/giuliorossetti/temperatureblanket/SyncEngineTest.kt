@@ -8,6 +8,7 @@ import io.github.giuliorossetti.temperatureblanket.core.Aggregate
 import io.github.giuliorossetti.temperatureblanket.core.DateRange
 import io.github.giuliorossetti.temperatureblanket.core.LocalDays
 import io.github.giuliorossetti.temperatureblanket.core.Palette
+import io.github.giuliorossetti.temperatureblanket.core.Pattern
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
 import io.github.giuliorossetti.temperatureblanket.data.AppDatabase
 import io.github.giuliorossetti.temperatureblanket.data.CalendarRepository
@@ -313,6 +314,60 @@ class SyncEngineTest {
     }
 
     @Test
+    fun `minima e massima colorano due volte ogni giorno anche nella stima`() = runBlocking {
+        api.archiveTemperature = { if (it / 3600 % 24 < 12) 2.0 else 12.0 }
+        api.forecastTemperature = api.archiveTemperature
+        val id = create("2026-12-01", "2027-01-31")
+        engine.sync(id)
+        repository.setBlanket(id, view(id).blanket.copy(pattern = Pattern.MIN_MAX))
+        assertEquals(listOf(1, 3), view(id).rows.first().bands)
+        engine.prepareEstimate(id)
+        val yarn = repository.observeYarn(id).first()!!
+        assertEquals(0, yarn.missingDays)
+        assertEquals(listOf(62.0, 62.0), listOf(1, 3).map { yarn.bands[it].expectedDays })
+        assertEquals(listOf(1, 3), yarn.sample.values.first())
+
+        repository.proposeScale(id, ScaleDefinition.percentilePreset.copy(historyYears = 2))
+        engine.sync(id)
+        repository.acceptCandidate(id)
+        assertEquals("rispetto al solito vale un colore solo", 1, view(id).rows.first().bands.size)
+    }
+
+    @Test
+    fun `cambiare le date riapre la coperta e non perde le righe fatte`() = runBlocking {
+        val id = create("2026-12-01", "2026-12-10")
+        engine.sync(id)
+        repository.markThrough(id, d("2026-12-05"))
+        assertEquals(Monitoring.COMPLETED, view(id).calendar.monitoring)
+
+        repository.setPeriod(id, DateRange(d("2026-12-04"), d("2026-12-20")))
+        assertEquals(Monitoring.ACTIVE, view(id).calendar.monitoring)
+        assertEquals(d("2026-12-04"), view(id).rows.first().date)
+        assertEquals(10, engine.sync(id).newlyColored.size)
+
+        repository.setPeriod(id, DateRange(d("2026-12-01"), d("2026-12-20")))
+        assertEquals(20, view(id).rows.size)
+        assertEquals(5, view(id).rows.count { it.marked })
+    }
+
+    @Test
+    fun `scorta e righe raggruppate`() = runBlocking {
+        val id = create("2026-12-01", "2026-12-20")
+        engine.sync(id)
+        assertEquals(listOf(20), view(id).todo.map { it.dates.size })
+        val color = view(id).rows.first().color!!
+        repository.setStash(id, color, 1)
+        val yarn = repository.observeYarn(id).first()!!
+        val before = view(id).stashOf(yarn.bands[2])
+        assertEquals(1, before.owned)
+        assertEquals(yarn.bands[2].balls - 1, before.toBuy)
+        repository.markThrough(id, d("2026-12-12"))
+        val after = view(id).stashOf(yarn.bands[2])
+        assertEquals(before.daysLeft - 12, after.daysLeft)
+        assertTrue(after.low)
+    }
+
+    @Test
     fun `si segnano fatte tutte le righe fino a un giorno`() = runBlocking {
         val id = create("2026-12-01", "2026-12-31")
         engine.sync(id)
@@ -332,10 +387,15 @@ class SyncEngineTest {
             FakeWeather.PISA, DateRange(d("2026-12-01"), d("2026-12-31")), Aggregate.MEAN, ScaleDefinition.absolutePreset,
         )
         first.close()
-        // La versione 1 è identica, senza le tabelle di misure e tinte.
+        // La versione 1 è senza misure, tinte, scorta, ricordi ed estremi dello storico.
         context.openOrCreateDatabase(AppDatabase.NAME, 0, null).use {
             it.execSQL("DROP TABLE blanket")
-            it.execSQL("DROP TABLE yarn_shade")
+            for (table in listOf("yarn_shade", "yarn_stash", "day_memory", "history_day")) it.execSQL("DROP TABLE $table")
+            it.execSQL(
+                "CREATE TABLE `history_day` (`locationId` INTEGER NOT NULL, `source` TEXT NOT NULL, `date` INTEGER NOT NULL, " +
+                    "`mean` REAL, `median` REAL, `iqrMean` REAL, `complete` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`locationId`, `source`, `date`))",
+            )
             it.version = 1
         }
         val upgraded = AppDatabase.open(context)
