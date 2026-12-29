@@ -14,17 +14,53 @@ enum class YarnWeight(val label: String, val ballGrams: Int, val ballMetres: Int
 }
 
 /**
- * @property widthsPerRow filo di una riga, in multipli della larghezza della coperta
- * @property rowsPer10cm righe in dieci centimetri per ciascun [YarnWeight], nell'ordine
+ * @property widthsPerRow filo di una riga, in multipli della larghezza
+ * @property stitches punti in dieci centimetri per ciascun [YarnWeight], nell'ordine
+ * @property rows righe in dieci centimetri, nello stesso ordine
+ * @property chains catenelle in più da avviare all'uncinetto; null ai ferri
  */
-enum class Technique(val label: String, val widthsPerRow: Double, private vararg val rowsPer10cm: Int) {
-    STOCKINETTE("Maglia rasata", 4.1, 36, 30, 24, 18),
-    GARTER("Legaccio", 4.1, 52, 44, 36, 26),
-    SINGLE_CROCHET("Maglia bassa", 8.0, 24, 20, 16, 12),
-    DOUBLE_CROCHET("Maglia alta", 14.0, 12, 10, 8, 6),
+enum class Technique(
+    val label: String,
+    val widthsPerRow: Double,
+    private val stitches: List<Int>,
+    private val rows: List<Int>,
+    val chains: Int?,
+) {
+    STOCKINETTE("Maglia rasata", 4.1, listOf(28, 22, 18, 14), listOf(36, 30, 24, 18), null),
+    GARTER("Legaccio", 4.1, listOf(26, 21, 17, 13), listOf(52, 44, 36, 26), null),
+    SINGLE_CROCHET("Maglia bassa", 8.0, listOf(22, 17, 14, 11), listOf(24, 20, 16, 12), 1),
+    DOUBLE_CROCHET("Maglia alta", 14.0, listOf(22, 17, 14, 11), listOf(12, 10, 8, 6), 3),
     ;
 
-    fun rowHeightCm(weight: YarnWeight): Double = 10.0 / rowsPer10cm[weight.ordinal]
+    fun stitchesIn10cm(weight: YarnWeight): Double = stitches[weight.ordinal].toDouble()
+    fun rowsIn10cm(weight: YarnWeight): Double = rows[weight.ordinal].toDouble()
+}
+
+/** Che cosa si sta lavorando. */
+enum class Model(val label: String) {
+    BLANKET("Coperta"),
+    SCARF("Sciarpa"),
+
+    /** Lavorato in tondo: la larghezza è il giro testa, le righe sono giri. */
+    HAT("Cappellino"),
+
+    /** Punti e righe vengono da uno schema dell'utente: l'app dà solo i colori. */
+    CUSTOM("Modello mio"),
+    ;
+
+    /** I disegni che hanno senso per questo modello. */
+    val patterns: List<Pattern>
+        get() = when (this) {
+            BLANKET, SCARF -> Pattern.entries
+            HAT -> listOf(Pattern.ROWS, Pattern.ZIGZAG, Pattern.MIN_MAX)
+            CUSTOM -> listOf(Pattern.ROWS, Pattern.MIN_MAX)
+        }
+}
+
+/** Quanto tempo racconta ogni riga. */
+enum class Cadence(val label: String, val days: Int) {
+    DAY("Ogni giorno", 1),
+    WEEK("Ogni settimana", 7),
 }
 
 /**
@@ -50,31 +86,83 @@ data class BlanketSpec(
     val pattern: Pattern = Pattern.ROWS,
     /** Lato di un quadrato; conta solo per [Pattern.SQUARES]. */
     val squareCm: Int = DEFAULT_SQUARE_CM,
+    val model: Model = Model.BLANKET,
+    val cadence: Cadence = Cadence.DAY,
+    /** Punti e righe contati in dieci centimetri di campione; sostituiscono i valori tipici. */
+    val swatchStitches: Double? = null,
+    val swatchRows: Double? = null,
+    /** Punti per riga e righe totali dello schema dell'utente, per [Model.CUSTOM]. */
+    val customStitches: Int? = null,
+    val customRows: Int? = null,
 ) {
+    val stitchesIn10cm: Double get() = swatchStitches?.takeIf { it in SWATCH } ?: technique.stitchesIn10cm(weight)
+    val rowHeightCm: Double get() = 10 / (swatchRows?.takeIf { it in SWATCH } ?: technique.rowsIn10cm(weight))
+
+    /** Larghezza lavorata: quella dei punti, se vengono da uno schema. */
+    val actualWidthCm: Double
+        get() = when {
+            model == Model.CUSTOM && customStitches != null -> customStitches * 10 / stitchesIn10cm
+            pattern == Pattern.SQUARES -> columns * squareCm.toDouble()
+            else -> widthCm.toDouble()
+        }
+
+    /**
+     * Punti di una riga, o del lato di un quadrato. Lo zig-zag si arrotonda al motivo, il cappellino a un
+     * numero comodo per coste e diminuzioni.
+     */
+    val stitches: Int
+        get() {
+            if (model == Model.CUSTOM && customStitches != null) return customStitches
+            val straight = (if (pattern == Pattern.SQUARES) squareCm else widthCm) * stitchesIn10cm / 10
+            val multiple = when {
+                pattern == Pattern.ZIGZAG -> ZIGZAG_STITCHES
+                model == Model.HAT -> HAT_STITCHES
+                else -> 1
+            }
+            return ((straight * pattern.yarnFactor / multiple).roundToInt() * multiple).coerceAtLeast(multiple)
+        }
+
+    /** Righe lavorate per ogni giorno o settimana, contando tutti i colori. */
+    val rowsPerUnit: Int get() = rowsPerDay * pattern.strands
+
+    /** Giorni o settimane che entrano nel lavoro; lo schema dell'utente finisce quando finiscono le sue righe. */
+    fun units(period: DateRange): List<DateRange> {
+        val all = period.chunked(cadence.days)
+        val rows = customRows?.takeIf { model == Model.CUSTOM } ?: return all
+        return all.take(ceil(rows / rowsPerUnit.toDouble()).toInt())
+    }
+
     /** Filo di una riga, oppure di un quadrato. */
     val metresPerRow: Double
         get() = sampleRowMetres ?: if (pattern == Pattern.SQUARES) {
             // Stesso filo a parità di superficie: un quadrato vale tante righe corte quante ne contiene.
-            squareCm / 100.0 * technique.widthsPerRow * squareCm / technique.rowHeightCm(weight)
+            squareCm / 100.0 * technique.widthsPerRow * squareCm / rowHeightCm
         } else {
-            widthCm / 100.0 * technique.widthsPerRow * pattern.yarnFactor
+            actualWidthCm / 100.0 * technique.widthsPerRow * pattern.yarnFactor
         }
 
     /** Filo di ciascun colore del giorno. */
     val metresPerStrand: Double get() = if (pattern == Pattern.SQUARES) metresPerRow else metresPerRow * rowsPerDay
     val metresPerDay: Double get() = metresPerStrand * pattern.strands
-    val dayHeightCm: Double get() = rowsPerDay * pattern.strands * technique.rowHeightCm(weight)
+    val dayHeightCm: Double get() = rowsPerUnit * rowHeightCm
 
     /** Quadrati affiancati in una fila. */
     val columns: Int get() = (widthCm.toDouble() / squareCm).roundToInt().coerceAtLeast(1)
 
+    /** @param days giorni o settimane lavorati */
     fun lengthCm(days: Long): Double =
         if (pattern == Pattern.SQUARES) ceil(days.toDouble() / columns) * squareCm else days * dayHeightCm
 
     fun problem(): String? = when {
-        widthCm !in 20..400 -> "La larghezza deve essere fra 20 e 400 cm."
+        model != Model.CUSTOM && widthCm !in 10..400 -> "La larghezza deve essere fra 10 e 400 cm."
         rowsPerDay !in 1..MAX_ROWS_PER_DAY -> "Le righe al giorno devono essere fra 1 e $MAX_ROWS_PER_DAY."
         squareCm !in 2..60 -> "Un quadrato deve avere il lato fra 2 e 60 cm."
+        pattern !in model.patterns -> "Questo disegno non si adatta al modello."
+        listOfNotNull(swatchStitches, swatchRows).any { it !in SWATCH } ->
+            "In dieci centimetri di campione ci stanno fra 2 e 100 punti o righe."
+        model == Model.CUSTOM && (customStitches == null || customStitches !in 4..2000) ->
+            "Scrivi quanti punti ha una riga del tuo schema, fra 4 e 2000."
+        model == Model.CUSTOM && (customRows == null || customRows !in 1..20_000) -> "Scrivi quante righe ha il tuo schema."
         ballMetres !in 10..2000 -> "I metri per gomitolo devono essere fra 10 e 2000."
         sampleRowMetres != null && (!sampleRowMetres.isFinite() || sampleRowMetres !in 0.1..200.0) ->
             "Il filo di una riga deve essere fra 0,1 e 200 metri."
@@ -84,6 +172,13 @@ data class BlanketSpec(
     companion object {
         const val MAX_ROWS_PER_DAY = 30
         const val DEFAULT_SQUARE_CM = 10
+
+        /** Un motivo a zig-zag molto comune; altri schemi hanno multipli diversi. */
+        const val ZIGZAG_STITCHES = 12
+        const val HAT_STITCHES = 8
+
+        /** Punti o righe plausibili in dieci centimetri. */
+        private val SWATCH = 2.0..100.0
     }
 }
 
@@ -92,46 +187,81 @@ data class SizeProposal(val label: String, val widthCm: Int, val rowsPerDay: Int
 object BlanketSizes {
     private data class Target(val label: String, val width: Int, val length: Int)
 
-    private val targets = listOf(
-        Target("Culla", 75, 100),
-        Target("Plaid", 120, 150),
-        Target("Letto singolo", 150, 200),
-        Target("Matrimoniale", 220, 240),
+    private val targets = mapOf(
+        Model.BLANKET to listOf(
+            Target("Culla", 75, 100), Target("Plaid", 120, 150), Target("Letto singolo", 150, 200), Target("Matrimoniale", 220, 240),
+        ),
+        Model.SCARF to listOf(Target("Scaldacollo", 28, 60), Target("Sciarpa", 30, 160), Target("Sciarpa lunga", 35, 200)),
+        // Il cappellino si allarga: il giro è più stretto della testa.
+        Model.HAT to listOf(Target("Bimbo", 42, 18), Target("Adulto", 50, 22), Target("Con risvolto", 50, 28)),
+        Model.CUSTOM to emptyList(),
     )
-    private const val TOLERANCE = 0.3
+
+    /** Troppo corta non serve allo scopo; un po' più lunga sì. */
+    private val accepted = 0.85..1.3
+
+    fun propose(days: Long, weight: YarnWeight, technique: Technique, pattern: Pattern = Pattern.ROWS): List<SizeProposal> =
+        propose(days, BlanketSpec(100, 1, weight, technique, pattern = pattern))
 
     /**
-     * Una riga è alta quanto il filato permette: si può scegliere solo quante farne al giorno.
-     * Si propongono le misure usuali che il periodo raggiunge con un numero intero di righe.
+     * Una riga è alta quanto il filato permette: si può scegliere solo quante farne ogni volta. Si propongono
+     * le misure usuali che il periodo raggiunge con un numero intero di righe.
+     *
+     * @param units giorni o settimane del periodo
+     * @return vuoto se il cappellino verrebbe comunque troppo alto, o se il modello è dell'utente
      */
-    fun propose(days: Long, weight: YarnWeight, technique: Technique, pattern: Pattern = Pattern.ROWS): List<SizeProposal> {
-        if (pattern == Pattern.SQUARES) return proposeSquares(days)
-        val row = days * technique.rowHeightCm(weight) * pattern.strands
-        val usual = targets.mapNotNull { target ->
-            val rows = (target.length / row).roundToInt().coerceIn(1, BlanketSpec.MAX_ROWS_PER_DAY)
+    fun propose(units: Long, spec: BlanketSpec): List<SizeProposal> {
+        val usual = targets.getValue(spec.model)
+        if (usual.isEmpty()) return emptyList()
+        if (spec.pattern == Pattern.SQUARES) return proposeSquares(units, usual)
+        val row = units * spec.rowHeightCm * spec.pattern.strands
+        val sizes = usual.mapNotNull { target ->
+            val rows = rowsFor(target.length.toDouble(), row)
             val length = rows * row
-            if (abs(length - target.length) > target.length * TOLERANCE) null
+            if (length / target.length !in accepted) null
             else SizeProposal(target.label, target.width, rows, length.roundToInt())
         }
-        if (usual.isNotEmpty()) return usual
-        val rows = (targets[1].length / row).roundToInt().coerceIn(1, BlanketSpec.MAX_ROWS_PER_DAY)
+        if (sizes.isNotEmpty() || spec.model == Model.HAT) return sizes
+        val target = usual[1]
+        val rows = rowsFor(target.length.toDouble(), row)
         val length = rows * row
-        val width = ((length * 0.8 / 5).roundToInt() * 5).coerceIn(20, 220)
+        val width = if (spec.model == Model.SCARF) target.width else ((length * 0.8 / 5).roundToInt() * 5).coerceIn(20, 220)
         return listOf(SizeProposal(if (length > width * 1.5) "Striscia lunga" else "Su misura", width, rows, length.roundToInt()))
     }
 
-    private fun proposeSquares(days: Long): List<SizeProposal> = targets.map { target ->
-        val side = sqrt(target.width.toDouble() * target.length / days).roundToInt().coerceIn(3, 30)
-        val columns = (sqrt(days * target.width.toDouble() / target.length)).roundToInt().coerceAtLeast(1)
-        SizeProposal(target.label, columns * side, 1, ceil(days.toDouble() / columns).toInt() * side, side)
-    }.filter { it.widthCm in 20..400 }.distinctBy { it.squareCm }
-        .ifEmpty { listOf(SizeProposal("Su misura", 60, 1, ceil(days / 2.0).toInt() * 30, 30)) }
+    /** Righe ogni volta per avvicinarsi alla lunghezza voluta. */
+    fun rowsFor(lengthCm: Double, units: Long, spec: BlanketSpec): Int = rowsFor(lengthCm, units * spec.rowHeightCm * spec.pattern.strands)
 
-    /** La proposta più vicina a un plaid, usata finché l'utente non sceglie. */
-    fun default(days: Long): BlanketSpec {
-        val best = propose(days, YarnWeight.ARAN, Technique.STOCKINETTE).minBy { abs(it.lengthCm - targets[1].length) }
-        return BlanketSpec(best.widthCm, best.rowsPerDay)
+    private fun rowsFor(lengthCm: Double, oneRowCm: Double): Int =
+        (lengthCm / oneRowCm).roundToInt().coerceIn(1, BlanketSpec.MAX_ROWS_PER_DAY)
+
+    private fun proposeSquares(units: Long, usual: List<Target>): List<SizeProposal> = usual.map { target ->
+        val side = sqrt(target.width.toDouble() * target.length / units).roundToInt().coerceIn(3, 30)
+        val columns = (sqrt(units * target.width.toDouble() / target.length)).roundToInt().coerceAtLeast(1)
+        SizeProposal(target.label, columns * side, 1, ceil(units.toDouble() / columns).toInt() * side, side)
+    }.filter { it.widthCm in 10..400 }.distinctBy { it.squareCm }
+        .ifEmpty { listOf(SizeProposal("Su misura", 60, 1, ceil(units / 2.0).toInt() * 30, 30)) }
+
+    /** Punto di partenza finché l'utente non sceglie: la misura di mezzo, con la cadenza che meglio la raggiunge. */
+    fun default(days: Long, model: Model = Model.BLANKET): BlanketSpec {
+        if (model == Model.CUSTOM) return BlanketSpec(50, 1, model = model, customStitches = 90, customRows = days.toInt().coerceIn(1, 20_000))
+        val ideal = targets.getValue(model)[1]
+        val cadences = if (model == Model.HAT) Cadence.entries else listOf(Cadence.DAY)
+        return cadences.map { fitted(days, BlanketSpec(ideal.width, 1, model = model, cadence = it)) }
+            .minBy { abs(it.lengthCm(unitsIn(days, it)) - ideal.length) }
     }
+
+    /** La stessa lavorazione con larghezza e righe della misura proposta più vicina a quella di mezzo. */
+    fun fitted(days: Long, spec: BlanketSpec): BlanketSpec {
+        if (spec.model == Model.CUSTOM) return spec
+        val ideal = targets.getValue(spec.model)[1]
+        val units = unitsIn(days, spec)
+        val best = propose(units, spec).minByOrNull { abs(it.lengthCm - ideal.length) }
+            ?: return spec.copy(widthCm = ideal.width, rowsPerDay = rowsFor(ideal.length.toDouble(), units, spec))
+        return spec.copy(widthCm = best.widthCm, rowsPerDay = best.rowsPerDay, squareCm = best.squareCm)
+    }
+
+    private fun unitsIn(days: Long, spec: BlanketSpec): Long = ceil(days / spec.cadence.days.toDouble()).toLong()
 }
 
 /**
@@ -176,6 +306,8 @@ object YarnEstimator {
     private const val CONFIDENCE = 0.8
 
     /**
+     * [dates] contiene un elemento per giorno, oppure l'ultimo giorno di ogni settimana.
+     *
      * I giorni noti contano per quello che sono. Per gli altri ogni anno passato è un possibile
      * futuro completo: così restano le vere sequenze di giorni e quindi i cambi di colore.
      *
@@ -183,14 +315,13 @@ object YarnEstimator {
      * giorno nell'anno indicato, o null se manca
      */
     fun estimate(
-        period: DateRange,
+        dates: List<LocalDate>,
         known: Map<LocalDate, List<Int>>,
         bandCount: Int,
         years: List<Int>,
         spec: BlanketSpec,
         historicalBand: (year: Int, date: LocalDate) -> List<Int>?,
     ): YarnEstimate {
-        val dates = period.dates().toList()
         val unknown = dates.filter { it !in known }
         val sorted = if (unknown.isEmpty()) emptyList() else years.sorted()
         val scenarios = sorted.indices.map { first ->

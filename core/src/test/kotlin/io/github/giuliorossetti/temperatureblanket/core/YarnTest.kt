@@ -38,7 +38,7 @@ class YarnTest {
     fun `una coperta gia tutta nota non usa lo storico`() {
         // 20 giorni a coppie: 10 righe e 5 cambi per colore, quindi 50 + 1,5 m e due gomitoli col margine.
         val known = period(20).dates().toList().associateWith { listOf(((it.dayOfMonth - 1) / 2) % 2) }
-        val result = YarnEstimator.estimate(period(20), known, 3, listOf(2020, 2021), spec) { _, _ -> error("non serve") }
+        val result = YarnEstimator.estimate(period(20).dates().toList(), known, 3, listOf(2020, 2021), spec) { _, _ -> error("non serve") }
         assertEquals(listOf(10, 10, 0), result.bands.map { it.knownDays })
         assertEquals(51.5, result.bands[0].expectedMetres, 1e-9)
         assertEquals(listOf(2, 2, 0), result.bands.map { it.balls })
@@ -52,7 +52,7 @@ class YarnTest {
         val known = period(10).dates().associateWith { listOf(0) }
         // Dieci anni: in uno solo compare la fascia 2, negli altri i dieci giorni restanti sono di fascia 1.
         val years = (2011..2020).toList()
-        val result = YarnEstimator.estimate(period(20), known, 3, years, spec) { year, _ -> listOf(if (year == 2015) 2 else 1) }
+        val result = YarnEstimator.estimate(period(20).dates().toList(), known, 3, years, spec) { year, _ -> listOf(if (year == 2015) 2 else 1) }
         assertEquals(10.0, result.bands[0].expectedDays, 1e-9)
         assertEquals(9.0, result.bands[1].expectedDays, 1e-9)
         assertEquals(1.0, result.bands[2].expectedDays, 1e-9)
@@ -67,7 +67,7 @@ class YarnTest {
     @Test
     fun `senza storico restano solo i giorni noti e lo si dichiara`() {
         val known = period(10).dates().associateWith { listOf(0) }
-        val result = YarnEstimator.estimate(period(30), known, 2, emptyList(), spec) { _, _ -> null }
+        val result = YarnEstimator.estimate(period(30).dates().toList(), known, 2, emptyList(), spec) { _, _ -> null }
         assertEquals(20, result.missingDays)
         assertEquals(10.0, result.bands[0].expectedDays, 1e-9)
     }
@@ -75,7 +75,7 @@ class YarnTest {
     @Test
     fun `un periodo a cavallo di piu anni ruota sullo storico`() {
         val asked = mutableSetOf<Pair<Int, Int>>()
-        YarnEstimator.estimate(DateRange(LocalDate.of(2026, 12, 30), LocalDate.of(2027, 1, 2)), emptyMap(), 1, listOf(2019, 2020), spec) { year, date ->
+        YarnEstimator.estimate(DateRange(LocalDate.of(2026, 12, 30), LocalDate.of(2027, 1, 2)).dates().toList(), emptyMap(), 1, listOf(2019, 2020), spec) { year, date ->
             asked += year to date.year
             listOf(0)
         }
@@ -114,7 +114,7 @@ class YarnTest {
         assertEquals(10.0, two.metresPerDay, 1e-9)
         assertEquals(2 * spec.dayHeightCm, two.dayHeightCm, 1e-9)
         val known = period(10).dates().associateWith { listOf(0, 2) }
-        val result = YarnEstimator.estimate(period(10), known, 3, emptyList(), two) { _, _ -> null }
+        val result = YarnEstimator.estimate(period(10).dates().toList(), known, 3, emptyList(), two) { _, _ -> null }
         assertEquals(listOf(10, 0, 10), result.bands.map { it.knownDays })
         assertEquals(10 * 5.0 + 10 * 0.3, result.bands[0].expectedMetres, 1e-9)
         assertEquals(1.2, spec.copy(sampleRowMetres = null, pattern = Pattern.ZIGZAG).metresPerDay / spec.copy(sampleRowMetres = null).metresPerDay, 1e-9)
@@ -137,5 +137,60 @@ class YarnTest {
         assertEquals(listOf(3, 1, 1), WorkRun.group(todo).map { it.dates.size })
         assertEquals(start.plusDays(3), WorkRun.group(todo)[1].dates.single())
         assertTrue(WorkRun.group(emptyList()).isEmpty())
+    }
+
+    @Test
+    fun `punti per riga dalla larghezza`() {
+        assertEquals(216, BlanketSpec(120, 1).stitches)
+        assertEquals(54, BlanketSpec(30, 1, model = Model.SCARF).stitches)
+        assertEquals(264, BlanketSpec(120, 1, YarnWeight.DK).stitches)
+        assertEquals("il campione vince sui valori tipici", 240, BlanketSpec(120, 1, swatchStitches = 20.0).stitches)
+        assertEquals(18, BlanketSpec(120, 1, pattern = Pattern.SQUARES).stitches)
+        // 50 cm a 18 punti fanno 90: si arrotonda a 88, multiplo di 8. Lo zig-zag è multiplo di 12.
+        assertEquals(88, BlanketSpec(50, 1, model = Model.HAT).stitches)
+        assertEquals(0, BlanketSpec(120, 1, pattern = Pattern.ZIGZAG).stitches % 12)
+        val swatch = BlanketSpec(120, 1, swatchRows = 20.0)
+        assertEquals(182.5, swatch.lengthCm(365), 1e-9)
+    }
+
+    @Test
+    fun `nessuna misura proposta e troppo corta per il suo nome`() {
+        val year = BlanketSizes.propose(365, YarnWeight.ARAN, Technique.STOCKINETTE)
+        assertTrue("152 cm non coprono un letto", year.none { it.label == "Letto singolo" })
+        assertEquals("Letto singolo", BlanketSizes.propose(455, YarnWeight.ARAN, Technique.STOCKINETTE).single { it.widthCm == 150 }.label)
+    }
+
+    @Test
+    fun `sciarpa e cappellino`() {
+        assertEquals(BlanketSpec(30, 1, model = Model.SCARF), BlanketSizes.default(365, Model.SCARF))
+        val hat = BlanketSizes.default(365, Model.HAT)
+        assertEquals(Cadence.WEEK, hat.cadence)
+        assertEquals(22.0, hat.lengthCm(53), 0.5)
+        assertEquals(Cadence.DAY, BlanketSizes.default(53, Model.HAT).cadence)
+        assertTrue("un giro al giorno per un anno è troppo", BlanketSizes.propose(365, BlanketSpec(50, 1, model = Model.HAT)).isEmpty())
+        assertNotNull(hat.copy(pattern = Pattern.SQUARES).problem())
+        for (model in Model.entries) for (days in listOf(1L, 30, 365, 1500)) assertNull("$model $days", BlanketSizes.default(days, model).problem())
+    }
+
+    @Test
+    fun `lo schema dell'utente finisce con le sue righe`() {
+        val mine = BlanketSpec(50, 2, model = Model.CUSTOM, customStitches = 90, customRows = 145)
+        assertEquals(90, mine.stitches)
+        assertEquals(50.0, mine.actualWidthCm, 1e-9)
+        assertEquals(73, mine.units(period(365)).size)
+        assertEquals(20, mine.units(period(20)).size)
+        assertEquals(4.1 * 0.5, mine.metresPerRow, 1e-9)
+        assertNotNull(mine.copy(customStitches = null).problem())
+        assertNotNull(mine.copy(customRows = 0).problem())
+    }
+
+    @Test
+    fun `una riga a settimana`() {
+        val weekly = BlanketSpec(50, 1, model = Model.HAT, cadence = Cadence.WEEK)
+        val units = weekly.units(period(365))
+        assertEquals(53, units.size)
+        assertEquals(7L, units.first().days)
+        assertEquals(1L, units.last().days)
+        assertEquals(1, weekly.units(period(3)).size)
     }
 }
