@@ -552,7 +552,7 @@ private fun Pompon(state: DayState, color: Int?, modifier: Modifier, content: @C
     ) {
         // Il pompon non cresce con i caratteri: oltre questa misura il testo uscirebbe. Il dettaglio li segue per intero.
         val density = LocalDensity.current
-        CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.15f))) {
+        CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.05f))) {
             content(ink)
         }
     }
