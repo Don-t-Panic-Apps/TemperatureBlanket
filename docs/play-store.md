@@ -12,7 +12,7 @@ La CI prepara tutto nell'artefatto **`play-store`**: i testi e le immagini della
 ## Ordine consigliato
 
 1. Crea la chiave con `tools/crea_chiave.sh` e conservane due copie.
-2. Attiva il sito: la scheda richiede l'indirizzo pubblico dell'informativa, `https://giuliorossetti.github.io/TemperatureBlanket/privacy.html`.
+2. Attiva il sito: la scheda richiede l'indirizzo pubblico dell'informativa, `https://don-t-panic-apps.github.io/TemperatureBlanket/privacy.html`.
 3. Apri l'account sviluppatore e completa la verifica dell'identità.
 4. Crea l'app: nome *Temperature Blanket*, lingua predefinita inglese (Regno Unito), app, gratuita. Un'app gratuita non può diventare a pagamento; può però offrire acquisti al suo interno.
 5. **Prima di caricare il primo pacchetto** scegli di usare la tua chiave come chiave di firma dell'app, invece di quella generata da Google, e carica quella del punto 1. Così chi ha scaricato l'app dal sito può aggiornarla dallo store. Dopo non si cambia facilmente.

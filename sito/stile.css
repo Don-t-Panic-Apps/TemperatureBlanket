@@ -167,4 +167,7 @@ footer { color: var(--soft); font-size: 1rem; padding-bottom: 4rem }
 .plain main { max-width: 46rem; padding-top: 2.5rem; padding-bottom: 2rem }
 .plain h1 { font-size: clamp(2.25rem, 6vw, 3.25rem) }
 .plain h2 { font-size: 1.5rem; margin: 2.25rem 0 .5rem }
+.maker { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem }
+.maker p { margin: 0 }
+.maker img { display: block; border-radius: 16px }
 .plain footer { max-width: 46rem }

@@ -8,6 +8,7 @@ import html
 import json
 import shutil
 import string
+import urllib.request
 from pathlib import Path
 
 from testi import EN, IT
@@ -15,11 +16,27 @@ from testi import EN, IT
 HERE = Path(__file__).parent
 ROOT = HERE.parent
 APP = "temperature-blanket.apk"
+ORG = "Don't Panic Apps"
+ORG_URL = "https://github.com/Don-t-Panic-Apps"
+# L'immagine del profilo su GitHub, usata finché non c'è un logo in sito/organizzazione.png.
+ORG_LOGO = "https://avatars.githubusercontent.com/u/375123362?s=200&v=4"
 # Le palette dell'app, con i nomi che lei stessa dà ai colori.
 PALETTES = json.loads((HERE / "colori.json").read_text())
 
 
-def page(t, mb, template="modello.html"):
+def logo(out):
+    """Copia o scarica il logo dell'organizzazione. Senza rete il sito si genera lo stesso, solo con il nome."""
+    own = HERE / "organizzazione.png"
+    try:
+        data = own.read_bytes() if own.exists() else urllib.request.urlopen(ORG_LOGO, timeout=20).read()
+    except OSError as error:
+        print(f"Logo dell'organizzazione non disponibile: {error}")
+        return False
+    (out / "organizzazione.png").write_bytes(data)
+    return True
+
+
+def page(t, mb, has_logo, template="modello.html"):
     e = html.escape
     lang = t["lang"]
 
@@ -39,9 +56,11 @@ def page(t, mb, template="modello.html"):
         return (f'<img src="{t["base"]}img/{t["lang"]}/{name}.png" width="1080" height="1920" alt="{e(alt)}"'
                 + (' loading="lazy">' if lazy else ">"))
 
-    values = {k: e(v) for k, v in t.items() if isinstance(v, str) and k not in ("credits",)}
+    values = {k: e(v) for k, v in t.items() if isinstance(v, str) and k not in ("credits", "made")}
     values.update(
         credits=t["credits"], button=button,
+        made=t["made"].format(org=f'<a href="{ORG_URL}">{e(ORG)}</a>'),
+        org_logo=f'<a href="{ORG_URL}"><img src="{t["base"]}organizzazione.png" width="64" height="64" alt="{e(ORG)}"></a>' if has_logo else "",
         how="\n".join(f"<li><h3>{e(a)}</h3><p>{e(b)}</p></li>" for a, b in t["how"]),
         shots="\n".join(f'<li>{phone(n, alt)}<div><h3>{e(a)}</h3><p>{e(b)}</p></div></li>' for n, a, b, alt in t["shots"]),
         palettes="\n".join(
@@ -82,6 +101,7 @@ def main():
     if a.app:
         shutil.copy(a.app, a.out / APP)
         mb = max(1, round(a.app.stat().st_size / 1e6))
+    has_logo = logo(a.out)
     for t in (IT, EN):
         target = a.out / "img" / t["lang"]
         target.mkdir(parents=True)
@@ -91,8 +111,8 @@ def main():
                 shutil.copy(source, target)
             else:
                 raise SystemExit(f"Manca la schermata {t['lang']}/{name}.png: esegui prima i test dell'app.")
-        (a.out / t["path"] / "index.html").write_text(page(t, mb))
-        (a.out / t["path"] / "privacy.html").write_text(page(t, mb, "privacy.html"))
+        (a.out / t["path"] / "index.html").write_text(page(t, mb, has_logo))
+        (a.out / t["path"] / "privacy.html").write_text(page(t, mb, has_logo, "privacy.html"))
     print(f"Sito pronto in {a.out}" + ("" if mb else ", senza download: manca l'app firmata"))
 
 

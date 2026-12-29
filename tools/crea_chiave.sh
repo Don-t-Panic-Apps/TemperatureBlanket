@@ -3,7 +3,7 @@
 # Servono keytool (incluso in ogni JDK) e gh, già collegato con "gh auth login".
 set -euo pipefail
 
-repo="GiulioRossetti/TemperatureBlanket"
+repo="Don-t-Panic-Apps/TemperatureBlanket"
 file="${1:-$HOME/temperature-blanket.jks}"
 [ -e "$file" ] && { echo "$file esiste già: non lo sovrascrivo."; exit 1; }
 

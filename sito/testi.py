@@ -2,7 +2,7 @@
 
 # Titolo e capoversi. Google Play chiede questa pagina: va aggiornata insieme all'app.
 PRIVACY_IT = [
-    ("", ["Aggiornata il 29 dicembre 2026. Vale per l'app Android Temperature Blanket, di Giulio Rossetti, e per questo sito."]),
+    ("", ["Aggiornata il 29 dicembre 2026. Vale per l'app Android Temperature Blanket, di Don't Panic Apps, l'organizzazione curata da Giulio Rossetti, e per questo sito."]),
     ("Che cosa resta sul telefono", ["Lavori, colori, righe fatte, lana, note, foto e impostazioni restano nello spazio privato dell'app. Non c'è un account, non c'è pubblicità e non ci sono strumenti che contano che cosa fai. Io non ricevo nulla di tutto questo."]),
     ("Che cosa parte, e verso chi", [
         "Per avere le temperature l'app chiama Open-Meteo, un servizio meteo svizzero. Riceve le coordinate del posto che hai scelto e le date da colorare. Se cerchi una città riceve anche il testo che scrivi. Le richieste viaggiano cifrate.",
@@ -20,7 +20,7 @@ PRIVACY_IT = [
     ("Domande", ["Scrivimi all'indirizzo indicato nella pagina dell'app sul Play Store. Se qualcosa cambia, aggiorno questa pagina e la sua data."]),
 ]
 PRIVACY_EN = [
-    ("", ["Updated on 29 December 2026. It covers the Android app Temperature Blanket, by Giulio Rossetti, and this website."]),
+    ("", ["Updated on 29 December 2026. It covers the Android app Temperature Blanket, by Don't Panic Apps, an organisation run by Giulio Rossetti, and this website."]),
     ("What stays on your phone", ["Projects, colours, finished rows, yarn, notes, photos and settings stay in the app's private storage. There's no account, no advertising, and nothing that tracks what you do. I don't receive any of it."]),
     ("What is sent, and to whom", [
         "To get the temperatures, the app calls Open-Meteo, a Swiss weather service. It receives the coordinates of the place you chose and the dates to colour. If you search for a town, it also receives what you type. Requests are encrypted on their way.",
@@ -100,7 +100,7 @@ IT = dict(
     privacy_link="Privacy", back="Torna alla pagina dell'app",
     privacy_title="La tua privacy",
     privacy=PRIVACY_IT,
-    made="Fatta da Giulio Rossetti, un punto alla volta.",
+    made="Fatta da {org}, un punto alla volta.",
 )
 
 EN = dict(
@@ -165,5 +165,5 @@ EN = dict(
     privacy_link="Privacy", back="Back to the app's page",
     privacy_title="Your privacy",
     privacy=PRIVACY_EN,
-    made="Made by Giulio Rossetti, one stitch at a time.",
+    made="Made by {org}, one stitch at a time.",
 )
