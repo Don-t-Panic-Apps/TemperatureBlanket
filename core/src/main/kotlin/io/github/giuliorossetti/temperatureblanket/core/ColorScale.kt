@@ -65,12 +65,12 @@ data class ScaleDefinition(
 /** Palette dal freddo al caldo: i colori intermedi sono interpolati per qualsiasi numero di fasce. */
 enum class ColorRamp(val label: String, private vararg val anchors: Int) {
     /** Derivata da ColorBrewer RdYlBu, leggibile anche con daltonismo rosso-verde. */
-    COLD_WARM("Freddo–caldo", 0x2F5DA8, 0x6FA3D4, 0xB5D9E8, 0xFBF0B9, 0xF9C46B, 0xEE7F4B, 0xBF2F35),
+    COLD_WARM("Inverno ed estate", 0x2F5DA8, 0x6FA3D4, 0xB5D9E8, 0xFBF0B9, 0xF9C46B, 0xEE7F4B, 0xBF2F35),
     RAINBOW("Arcobaleno", 0x5E4FA2, 0x3288BD, 0x66C2A5, 0xE6F598, 0xFEE08B, 0xF46D43, 0x9E0142),
-    VIRIDIS("Viridis", 0x440154, 0x3B528B, 0x21918C, 0x5EC962, 0xFDE725),
-    PASTEL("Pastello", 0xA9B8E8, 0xB9DDEB, 0xD3EBD0, 0xFBF3C7, 0xFAD5B0, 0xF4B0A8),
+    VIRIDIS("Bosco e lago", 0x440154, 0x3B528B, 0x21918C, 0x5EC962, 0xFDE725),
+    PASTEL("Zucchero filato", 0xA9B8E8, 0xB9DDEB, 0xD3EBD0, 0xFBF3C7, 0xFAD5B0, 0xF4B0A8),
     NATURAL("Lana naturale", 0x3B4A5A, 0x7C93A3, 0xC9CFC8, 0xE9DDC3, 0xD3A56F, 0xA5613A, 0x5E2B20),
-    BLUES("Blu", 0xE6F0FA, 0x9CC3E6, 0x4A86C5, 0x12355B),
+    BLUES("Mare", 0xE6F0FA, 0x9CC3E6, 0x4A86C5, 0x12355B),
     ;
 
     fun colors(count: Int): List<Int> = Palette.interpolate(anchors, count)
