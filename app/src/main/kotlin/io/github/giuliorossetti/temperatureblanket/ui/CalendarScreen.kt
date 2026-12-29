@@ -405,7 +405,7 @@ private fun StatusPanel(view: CalendarView, sync: SyncState, progress: SyncProgr
     } else if (sync == SyncState.WAITING) {
         Text("Aggiornamento in coda: parte appena c'è rete.")
     }
-    Muted("Ultima sincronizzazione: ${view.calendar.lastSyncAt?.let(Texts::time) ?: "mai"}")
+    Muted("Ultimo sguardo al meteo: ${view.calendar.lastSyncAt?.let(Texts::time) ?: "mai"}")
     view.calendar.lastProblem?.let {
         Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
     }

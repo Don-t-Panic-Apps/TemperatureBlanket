@@ -213,11 +213,13 @@ fun NewCalendarScreen(container: AppContainer, key: String, onBack: () -> Unit, 
     }
     // La coperta comincia comunque: senza permesso i colori nuovi si leggono nell'app.
     val notificationPermission = rememberLauncherForActivityResult(RequestPermission()) { model.create(onCreated) }
-    val back = { if (model.step == 0) onBack() else model.step-- }
+    fun back() {
+        if (model.step == 0) onBack() else model.step--
+    }
     BackHandler(enabled = model.step > 0) { back() }
 
     Scaffold(
-        topBar = { BackBar("Nuova coperta", back) },
+        topBar = { BackBar("Nuova coperta", ::back) },
         bottomBar = {
             Column(
                 Modifier.navigationBarsPadding().imePadding().padding(horizontal = 20.dp, vertical = 12.dp),

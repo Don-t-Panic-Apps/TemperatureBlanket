@@ -150,7 +150,7 @@ class SyncEngine(
         private suspend fun fetchArchive() {
             val ranges = plan().archive
             for ((index, range) in ranges.withIndex()) {
-                report("Scarico i dati storici", index, ranges.size)
+                report("Raccolgo i giorni passati", index, ranges.size)
                 val location = location()
                 val source = guarded { downloadArchive(location, range) }
                 if (source == null) {
@@ -175,7 +175,7 @@ class SyncEngine(
                     (force || day == null || !UpdatePolicy.isFinal(day.progress(), zone, now))
             }.toList()
             val range = UpdatePolicy.cover(dates) ?: return
-            report("Scarico i giorni recenti", 0, 1)
+            report("Guardo che tempo ha fatto", 0, 1)
             val firstUtc = LocalDays.utcDatesCovering(range, zone).start
             val pastDays = ChronoUnit.DAYS.between(firstUtc, now.atOffset(ZoneOffset.UTC).toLocalDate())
                 .coerceIn(1, UpdatePolicy.FORECAST_PAST_DAYS_MAX).toInt()
@@ -286,7 +286,7 @@ class SyncEngine(
 
         private suspend fun calibrate(scale: ScaleEntity) {
             val range = DateRange(requireNotNull(scale.historyStart), requireNotNull(scale.historyEnd))
-            freezeThresholds(scale, downloadHistory(range, "Costruisco la scala dallo storico locale"), range)
+            freezeThresholds(scale, downloadHistory(range, "Imparo com'è di solito il tempo qui"), range)
         }
 
         /** Completa lo storico giornaliero con una sola fonte per tutti gli anni. */
