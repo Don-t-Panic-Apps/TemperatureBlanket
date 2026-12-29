@@ -209,3 +209,7 @@ Le tinte vengono da [temperature-blanket.com](https://temperature-blanket.com), 
 - Ricerca delle località basata su [GeoNames](https://www.geonames.org/).
 
 Le coordinate scelte vengono inviate soltanto a Open-Meteo per ottenere i dati. L'app non ha un proprio server né strumenti di tracciamento.
+
+---
+
+Temperature Blanket è un'app di [Don't Panic Apps](https://github.com/Don-t-Panic-Apps).
