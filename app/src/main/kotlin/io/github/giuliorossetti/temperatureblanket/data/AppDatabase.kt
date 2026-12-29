@@ -49,7 +49,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun weather(): WeatherDao
 
     companion object {
-        const val VERSION = 4
+        const val VERSION = 5
         const val NAME = "blanket.db"
 
         /** Aggiunge le misure della coperta; i calendari esistenti restano intatti. */
@@ -92,7 +92,17 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Aggiunge sciarpe, cappellini, schemi propri, righe settimanali e campione. */
+        private val addModels = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `blanket` ADD COLUMN `model` TEXT NOT NULL DEFAULT 'BLANKET'")
+                db.execSQL("ALTER TABLE `blanket` ADD COLUMN `cadence` TEXT NOT NULL DEFAULT 'DAY'")
+                for (column in listOf("swatchStitches", "swatchRows")) db.execSQL("ALTER TABLE `blanket` ADD COLUMN `$column` REAL")
+                for (column in listOf("customStitches", "customRows")) db.execSQL("ALTER TABLE `blanket` ADD COLUMN `$column` INTEGER")
+            }
+        }
+
         fun open(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, NAME).addMigrations(addBlanket, addShades, addPatternsAndMemories).build()
+            Room.databaseBuilder(context, AppDatabase::class.java, NAME).addMigrations(addBlanket, addShades, addPatternsAndMemories, addModels).build()
     }
 }

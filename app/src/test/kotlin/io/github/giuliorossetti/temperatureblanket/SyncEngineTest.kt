@@ -6,8 +6,10 @@ import io.github.giuliorossetti.temperatureblanket.api.WeatherException
 import io.github.giuliorossetti.temperatureblanket.core.AcquisitionStatus
 import io.github.giuliorossetti.temperatureblanket.core.Aggregate
 import io.github.giuliorossetti.temperatureblanket.core.BlanketSpec
+import io.github.giuliorossetti.temperatureblanket.core.Cadence
 import io.github.giuliorossetti.temperatureblanket.core.DateRange
 import io.github.giuliorossetti.temperatureblanket.core.LocalDays
+import io.github.giuliorossetti.temperatureblanket.core.Model
 import io.github.giuliorossetti.temperatureblanket.core.Palette
 import io.github.giuliorossetti.temperatureblanket.core.Pattern
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
@@ -16,6 +18,7 @@ import io.github.giuliorossetti.temperatureblanket.data.CalendarRepository
 import io.github.giuliorossetti.temperatureblanket.data.DataSource
 import io.github.giuliorossetti.temperatureblanket.data.Monitoring
 import io.github.giuliorossetti.temperatureblanket.sync.SyncEngine
+import io.github.giuliorossetti.temperatureblanket.ui.Texts
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -332,6 +335,65 @@ class SyncEngineTest {
         engine.sync(id)
         repository.acceptCandidate(id)
         assertEquals("rispetto al solito vale un colore solo", 1, view(id).rows.first().bands.size)
+    }
+
+    @Test
+    fun `una riga a settimana arriva quando la settimana e completa`() = runBlocking {
+        api.archiveTemperature = { 12.0 }
+        api.forecastTemperature = { 12.0 }
+        val id = create("2026-12-07", "2027-01-10")
+        repository.setBlanket(id, BlanketSpec(50, 1, model = Model.HAT, cadence = Cadence.WEEK))
+        engine.sync(id)
+        val view = view(id)
+        // Il 28 comincia la quarta settimana: tre sono complete, le altre due no.
+        assertEquals(5, view.units.size)
+        assertEquals(listOf(d("2026-12-13"), d("2026-12-20"), d("2026-12-27")), view.rows.map { it.date })
+        assertEquals(12.0, view.rows.first().value!!, 1e-9)
+        assertEquals(view.rows.first(), view.rowAt(d("2026-12-09")))
+        assertNull(view.rowAt(d("2026-12-28")))
+
+        engine.prepareEstimate(id)
+        val yarn = repository.observeYarn(id).first()!!
+        assertEquals(0, yarn.missingDays)
+        assertEquals(5.0, yarn.bands.sumOf { it.expectedDays }, 1e-9)
+    }
+
+    @Test
+    fun `lo schema proprio si ferma alle sue righe`() = runBlocking {
+        val id = create("2026-12-01", "2026-12-20")
+        repository.setBlanket(id, BlanketSpec(50, 2, model = Model.CUSTOM, customStitches = 90, customRows = 9))
+        engine.sync(id)
+        assertEquals(5, view(id).rows.size)
+        assertNull(view(id).unitAt(d("2026-12-06")))
+        assertEquals("Righe da 1 a 9, di 9", Texts.position(view(id), d("2026-12-01"), d("2026-12-05")))
+    }
+
+    @Test
+    fun `la versione precedente del database si aggiorna senza perdere misure`() {
+        val app = ApplicationProvider.getApplicationContext<BlanketApplication>()
+        app.deleteDatabase(AppDatabase.NAME)
+        AppDatabase.open(app).apply { openHelper.writableDatabase }.close()
+        app.openOrCreateDatabase(AppDatabase.NAME, 0, null).use { old ->
+            old.execSQL("DROP TABLE blanket")
+            old.execSQL(
+                "CREATE TABLE `blanket` (`calendarId` INTEGER NOT NULL, `widthCm` INTEGER NOT NULL, `rowsPerDay` INTEGER NOT NULL, " +
+                    "`weight` TEXT NOT NULL, `technique` TEXT NOT NULL, `ballMetres` INTEGER NOT NULL, `sampleRowMetres` REAL, " +
+                    "`pattern` TEXT NOT NULL DEFAULT 'ROWS', `squareCm` INTEGER NOT NULL DEFAULT 10, PRIMARY KEY(`calendarId`), " +
+                    "FOREIGN KEY(`calendarId`) REFERENCES `calendar`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            )
+            old.execSQL("INSERT INTO blanket VALUES (7, 140, 2, 'DK', 'GARTER', 115, NULL, 'ZIGZAG', 10)")
+            old.version = 4
+        }
+        val upgraded = AppDatabase.open(app)
+        try {
+            upgraded.openHelper.writableDatabase.query("SELECT widthCm, pattern, model, cadence, customRows FROM blanket").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(listOf("140", "ZIGZAG", "BLANKET", "DAY", null), (0..4).map(it::getString))
+            }
+        } finally {
+            upgraded.close()
+            app.deleteDatabase(AppDatabase.NAME)
+        }
     }
 
     @Test

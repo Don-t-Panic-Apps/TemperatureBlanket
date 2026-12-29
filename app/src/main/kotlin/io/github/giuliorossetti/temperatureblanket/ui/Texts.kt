@@ -3,7 +3,9 @@ package io.github.giuliorossetti.temperatureblanket.ui
 import io.github.giuliorossetti.temperatureblanket.core.AcquisitionStatus
 import io.github.giuliorossetti.temperatureblanket.core.Aggregate
 import io.github.giuliorossetti.temperatureblanket.core.BlanketSpec
+import io.github.giuliorossetti.temperatureblanket.core.Cadence
 import io.github.giuliorossetti.temperatureblanket.core.LocalDays
+import io.github.giuliorossetti.temperatureblanket.core.Model
 import io.github.giuliorossetti.temperatureblanket.core.Pattern
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
 import io.github.giuliorossetti.temperatureblanket.core.ScaleType
@@ -19,10 +21,11 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** Situazione di un giorno così come va mostrata, indipendentemente dal colore. */
 enum class DayState(val symbol: String, val label: String) {
-    OUTSIDE("", "Fuori dalla coperta"),
+    OUTSIDE("", "Fuori dal lavoro"),
     FUTURE("", "Deve ancora arrivare"),
     PENDING("…", "Aspetto le temperature"),
     PROVISIONAL("", "Colore imbastito"),
@@ -100,11 +103,65 @@ object Texts {
         }
     }
 
-    /** Quanto lavoro sono questi giorni, nell'unità del disegno scelto. */
-    fun pieces(spec: BlanketSpec, days: Int): String {
-        if (spec.pattern == Pattern.SQUARES) return if (days == 1) "un quadrato" else "$days quadrati"
-        val rows = days * spec.rowsPerDay
-        return if (rows == 1) "una riga" else "$rows righe"
+    /** Righe, giri per ciò che si lavora in tondo, o quadrati. */
+    fun rows(spec: BlanketSpec, count: Int): String = when {
+        spec.pattern == Pattern.SQUARES -> if (count == 1) "un quadrato" else "$count quadrati"
+        spec.model == Model.HAT -> if (count == 1) "un giro" else "$count giri"
+        else -> if (count == 1) "una riga" else "$count righe"
+    }
+
+    /** Quanto lavoro sono questi giorni o settimane, per ciascun colore. */
+    fun pieces(spec: BlanketSpec, units: Int): String = rows(spec, units * spec.rowsPerDay)
+
+    fun units(spec: BlanketSpec, count: Int): String = when (spec.cadence) {
+        Cadence.DAY -> if (count == 1) "un giorno" else "$count giorni"
+        Cadence.WEEK -> if (count == 1) "una settimana" else "$count settimane"
+    }
+
+    fun every(spec: BlanketSpec): String = if (spec.cadence == Cadence.DAY) "al giorno" else "a settimana"
+
+    /** "216 punti per riga". */
+    fun stitches(spec: BlanketSpec): String = "${spec.stitches} punti " + when {
+        spec.pattern == Pattern.SQUARES -> "per lato"
+        spec.model == Model.HAT -> "per giro"
+        else -> "per riga"
+    }
+
+    /** Come cominciare; all'uncinetto servono alcune catenelle in più per girare. */
+    fun castOn(spec: BlanketSpec): String {
+        val chains = spec.technique.chains
+        return when {
+            spec.pattern == Pattern.SQUARES -> "Ogni quadrato ha ${spec.stitches} punti per lato"
+            chains == null -> "Avvia ${spec.stitches} punti"
+            spec.model == Model.HAT -> "Avvia ${spec.stitches} catenelle e chiudi in tondo"
+            else -> "Avvia ${spec.stitches + chains} catenelle, per ${spec.stitches} punti"
+        }
+    }
+
+    /** Posizione nel lavoro: "Riga 37 di 365". */
+    fun position(view: CalendarView, first: LocalDate, last: LocalDate): String {
+        val each = if (view.blanket.pattern == Pattern.SQUARES) 1 else view.blanket.rowsPerUnit
+        val from = view.units.indexOfFirst { it.end == first } * each + 1
+        val to = (view.units.indexOfFirst { it.end == last } + 1) * each
+        val (one, many) = when {
+            view.blanket.pattern == Pattern.SQUARES -> "Quadrato" to "Quadrati"
+            view.blanket.model == Model.HAT -> "Giro" to "Giri"
+            else -> "Riga" to "Righe"
+        }
+        val total = view.blanket.customRows?.takeIf { view.blanket.model == Model.CUSTOM } ?: (view.units.size * each)
+        return if (from == to) "$one $from di $total" else "$many da $from a ${minOf(to, total)}, di $total"
+    }
+
+    fun size(spec: BlanketSpec, units: Int): String = "${spec.actualWidthCm.roundToInt()} × ${spec.lengthCm(units.toLong()).roundToInt()} cm"
+
+    /** Dimensioni finali; di uno schema dell'utente l'app non conosce la forma, quindi si contano le righe. */
+    fun total(spec: BlanketSpec, units: Int): String =
+        if (spec.model == Model.CUSTOM) rows(spec, minOf(units * spec.rowsPerUnit, spec.customRows ?: Int.MAX_VALUE)) else size(spec, units)
+
+    /** Il giorno, oppure la settimana, di una riga. */
+    fun span(view: CalendarView, first: LocalDate, last: LocalDate = first): String {
+        val from = view.unitAt(first)?.start ?: first
+        return if (from == last) longDate(last) else "Da ${shortDate(from)} a ${shortDate(last)}"
     }
 
     /** "3 righe di burro", oppure "una riga di burro e una riga di miele". */
@@ -114,7 +171,11 @@ object Texts {
         return if (run.dates.size == 1) day else "$day, per ${run.dates.size} volte"
     }
 
-    fun done(spec: BlanketSpec): String = if (spec.pattern == Pattern.SQUARES) "Quadrato fatto!" else "Riga fatta!"
+    fun done(spec: BlanketSpec): String = when {
+        spec.pattern == Pattern.SQUARES -> "Quadrato fatto!"
+        spec.model == Model.HAT -> "Giro fatto!"
+        else -> "Riga fatta!"
+    }
 
     fun time(time: LocalTime): String = clockFormat.format(time)
 
@@ -167,7 +228,7 @@ object Texts {
     fun explain(view: CalendarView, date: LocalDate, state: DayState, now: Instant): String {
         val day = view.days[date]
         return when (state) {
-            DayState.OUTSIDE -> "Questo giorno non fa parte della coperta."
+            DayState.OUTSIDE -> "Questo giorno non fa parte del lavoro."
             DayState.FUTURE -> "Il colore arriva quando il giorno è finito."
             DayState.PENDING -> when {
                 day?.acquisition?.isColorable == true -> "Le temperature ci sono: sto ancora preparando i colori."

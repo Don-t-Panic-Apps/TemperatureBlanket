@@ -25,10 +25,12 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.testing.WorkManagerTestInitHelper
 import io.github.giuliorossetti.temperatureblanket.core.Aggregate
+import io.github.giuliorossetti.temperatureblanket.core.BlanketSizes
 import io.github.giuliorossetti.temperatureblanket.core.BlanketSpec
 import io.github.giuliorossetti.temperatureblanket.core.ColorRamp
 import io.github.giuliorossetti.temperatureblanket.core.DateRange
 import io.github.giuliorossetti.temperatureblanket.core.LocalDays
+import io.github.giuliorossetti.temperatureblanket.core.Model
 import io.github.giuliorossetti.temperatureblanket.core.Pattern
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
 import io.github.giuliorossetti.temperatureblanket.ui.BlanketApp
@@ -172,7 +174,7 @@ class ScreenshotTest {
         waitForText("Il resto ha i colori del 2025, tanto per sognare un po'.")
         shoot("2b-coperta-immaginata")
         compose.onNodeWithText("Cestino").performClick()
-        waitForText("Quanto la vuoi grande?")
+        waitForText("Quanto grande?")
         waitForText("Condividi la lista della spesa")
         shoot("10-gomitoli")
         compose.onNodeWithText("Cerca la lana").performScrollTo().performClick()
@@ -237,9 +239,9 @@ class ScreenshotTest {
     @Test
     fun `creazione di un calendario`() {
         show()
-        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Nuova coperta")).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Nuovo lavoro")).fetchSemanticsNodes().isNotEmpty() }
         shoot("0-vuoto")
-        compose.onNodeWithText("Nuova coperta").performClick()
+        compose.onNodeWithText("Nuovo lavoro").performClick()
         compose.onNode(hasText("Città") and hasSetTextAction()).performTextInput("Pisa")
         compose.onNodeWithText("Cerca").performClick()
         waitForText("Toscana, Italia")
@@ -249,6 +251,10 @@ class ScreenshotTest {
         compose.onNodeWithText("Avanti").performClick()
         compose.onNodeWithText("L'anno che verrà, il 2027").performClick()
         shoot("6b-periodo")
+        compose.onNodeWithText("Avanti").performClick()
+        compose.onNodeWithText("Cappellino").performScrollTo().performClick()
+        waitForText("Un giro a settimana, circa 88 punti per giro.")
+        shoot("6e-modello")
         compose.onNodeWithText("Avanti").performClick()
         compose.onNodeWithText("Rispetto al solito").performScrollTo().performClick()
         compose.onNodeWithText("Bosco e lago").performScrollTo().performClick()
@@ -264,10 +270,10 @@ class ScreenshotTest {
         shoot("6d-regolazioni")
         compose.onNodeWithText("Come riassumo una giornata").performScrollTo().performClick()
         compose.onNodeWithText("Media IQR").performScrollTo().performClick()
-        compose.onNodeWithText("Comincia la coperta").assertIsEnabled()
+        compose.onNodeWithText("Cominciamo").assertIsEnabled()
         // Tornare indietro conserva le scelte.
         compose.onNodeWithContentDescription("Indietro").performClick()
-        waitForText("L'anno che verrà, il 2027")
+        waitForText("Un giro a settimana, circa 88 punti per giro.")
     }
 
     @Test
@@ -277,6 +283,8 @@ class ScreenshotTest {
         waitForText("Mi metto a lavorare")
         compose.onNodeWithText("Mi metto a lavorare").performScrollTo().performClick()
         waitForText("Al lavoro")
+        // Si comincia: quanti punti avviare e a che punto si è.
+        waitForText("Si comincia! Avvia 216 punti.")
         shoot("13-lavoro")
         fun done() = runBlocking { container.repository.observe(id).first()!! }.rows.count { it.marked }
         val before = done()
@@ -295,13 +303,54 @@ class ScreenshotTest {
             compose.onNodeWithText("Cestino").performClick()
             waitForText("Che disegno ti piace?")
             // Prima in verticale: lo scorrimento successivo muove solo la fila dei disegni.
-            compose.onNodeWithText("Quanto la vuoi grande?").performScrollTo()
+            compose.onNodeWithText("Quanto grande?").performScrollTo()
             compose.onNodeWithText(pattern.label).performScrollTo().performClick()
             compose.waitUntil(10_000) { runBlocking { container.repository.observe(id).first()!!.blanket.pattern } == pattern }
-            compose.onNodeWithText("Coperta").performClick()
+            compose.onNodeWithText("Lavoro").performClick()
             waitForText("Gli ultimi giorni")
             shoot("14-${pattern.name.lowercase()}")
         }
+    }
+
+    @Test
+    fun `ogni modello si sceglie e si lavora`() {
+        val id = seed(ScaleDefinition.absolutePreset)
+        fun blanket() = runBlocking { container.repository.observe(id).first()!! }.blanket
+        show(id)
+        for (model in listOf(Model.CUSTOM, Model.HAT, Model.SCARF)) {
+            compose.onNodeWithText("Cestino").performClick()
+            waitForText("Che cosa fai?")
+            compose.onNodeWithText("Che disegno ti piace?").performScrollTo()
+            compose.onNodeWithText(model.label).performScrollTo().performClick()
+            compose.waitUntil(10_000) { blanket().model == model }
+            shoot("20-${model.name.lowercase()}-misure")
+            compose.onNodeWithText("Lavoro").performClick()
+            waitForText("Gli ultimi giorni")
+            shoot("20-${model.name.lowercase()}")
+        }
+        compose.onNodeWithText("Mi metto a lavorare").performScrollTo().performClick()
+        waitForText("Si comincia! Avvia ${blanket().stitches} punti.")
+        shoot("21-lavoro-sciarpa")
+    }
+
+    @Test
+    @Config(qualifiers = "it-rIT-w360dp-h1400dp-xhdpi", fontScale = 1.3f)
+    fun `campione e misure libere sullo schermo stretto`() {
+        val id = seed(ScaleDefinition.absolutePreset)
+        fun blanket() = runBlocking { container.repository.observe(id).first()!! }.blanket
+        show(id)
+        waitForText("Cestino")
+        compose.onNodeWithText("Cestino").performClick()
+        waitForText("Scelgo io le misure")
+        compose.onNodeWithText("Scelgo io le misure").performScrollTo().performClick()
+        compose.onNode(hasText("Lunghezza che vorresti") and hasSetTextAction()).performScrollTo().performTextInput("380")
+        compose.waitUntil(10_000) { blanket().rowsPerDay == 2 }
+        shoot("22-misure-libere")
+        compose.onNodeWithText("Filato, punto e campione").performScrollTo().performClick()
+        compose.onNode(hasText("Punti in 10 cm") and hasSetTextAction()).performScrollTo().performTextInput("20")
+        compose.waitUntil(10_000) { blanket().swatchStitches == 20.0 }
+        assertEquals(blanket().widthCm * 2, blanket().stitches)
+        shoot("23-campione")
     }
 
     @Test
@@ -319,7 +368,7 @@ class ScreenshotTest {
         compose.onNodeWithText("Cestino").performClick()
         waitForText("Che disegno ti piace?")
         compose.onNodeWithContentDescription("Aggiungi: gomitoli di burro").performScrollTo().performClick()
-        waitForText("Con + e − segna i gomitoli che hai comprato per questa coperta, anche quelli già finiti.")
+        waitForText("Con + e − segna i gomitoli che hai comprato per questo lavoro, anche quelli già finiti.")
         compose.waitUntil(10_000) { runBlocking { container.repository.observe(id).first()!!.stash.values.sum() } == 1 }
         shoot("16-scorta")
     }
@@ -363,6 +412,12 @@ class ScreenshotTest {
                 assertEquals(1080, bitmap.width)
                 assertTrue((0 until 1080 step 20).map { bitmap.getPixel(it, 700) }.toSet().size > 2)
             }
+            for (model in Model.entries) {
+                container.repository.setBlanket(id, BlanketSizes.default(455, model))
+                container.exporter.image(container.repository.observe(id).first()!!)
+                    .copyTo(File("build/screenshots/18-immagine-${model.name.lowercase()}.png"), overwrite = true)
+            }
+            container.repository.setBlanket(id, BlanketSpec(120, 1))
             val view = container.repository.observe(id).first()!!
             // Robolectric non crea PDF: si controlla l'impaginazione su immagini della stessa misura.
             val pages = mutableListOf<Bitmap>()

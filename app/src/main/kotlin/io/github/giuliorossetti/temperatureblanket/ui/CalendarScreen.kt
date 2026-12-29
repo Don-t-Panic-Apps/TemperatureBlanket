@@ -173,7 +173,7 @@ class CalendarViewModel(private val container: AppContainer, private val id: Lon
     fun prepareEstimate() = container.scheduler.prepareEstimate(id)
 
     fun markThrough(date: LocalDate) {
-        viewModelScope.launch { repository.markThrough(id, date) }
+        viewModelScope.launch { repository.markThrough(id, view.value?.unitAt(date)?.end ?: date) }
     }
 
     fun refresh() = container.scheduler.syncNow(id, force = true)
@@ -223,23 +223,23 @@ class CalendarViewModel(private val container: AppContainer, private val id: Lon
 
     fun shareImage() {
         val shown = view.value ?: return
-        viewModelScope.launch { container.exporter.share(container.exporter.image(shown), "image/png", "La mia coperta") }
+        viewModelScope.launch { container.exporter.share(container.exporter.image(shown), "image/png", "Il mio lavoro") }
     }
 
     fun sharePattern() {
         val shown = view.value?.takeIf { it.scale != null } ?: return
         viewModelScope.launch {
-            container.exporter.share(container.exporter.pattern(shown, yarn.value), "application/pdf", "Lo schema della coperta")
+            container.exporter.share(container.exporter.pattern(shown, yarn.value), "application/pdf", "Il mio schema")
         }
     }
 
     fun setMarked(dates: List<LocalDate>, marked: Boolean) {
-        viewModelScope.launch { repository.setMarked(id, dates, marked) }
+        // Una riga settimanale si segna su tutti i suoi giorni, così resta fatta anche cambiando cadenza.
+        val all = dates.flatMap { view.value?.unitAt(it)?.dates()?.toList() ?: listOf(it) }
+        viewModelScope.launch { repository.setMarked(id, all, marked) }
     }
 
-    fun setMarked(date: LocalDate, marked: Boolean) {
-        viewModelScope.launch { repository.setMarked(id, date, marked) }
-    }
+    fun setMarked(date: LocalDate, marked: Boolean) = setMarked(listOf(date), marked)
 
     fun setMonitoring(active: Boolean) {
         viewModelScope.launch {
@@ -270,7 +270,7 @@ class CalendarViewModel(private val container: AppContainer, private val id: Lon
 }
 
 private enum class Tab(val label: String, @DrawableRes val icon: Int) {
-    BLANKET("Coperta", R.drawable.ic_blanket),
+    BLANKET("Lavoro", R.drawable.ic_blanket),
     CALENDAR("Diario", R.drawable.ic_calendar),
     YARN("Cestino", R.drawable.ic_yarn),
 }
@@ -351,7 +351,7 @@ fun CalendarScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit
         if (confirmDelete) {
             AlertDialog(
                 onDismissRequest = { confirmDelete = false },
-                title = { Text("Eliminare la coperta?") },
+                title = { Text("Eliminare questo lavoro?") },
                 text = { Text("Colori e righe fatte di “${view.calendar.name}” andranno persi. Per fermare solo gli aggiornamenti, scegli “Metti in pausa”.") },
                 confirmButton = { TextButton({ model.delete(onBack) }) { Text("Elimina") } },
                 dismissButton = { TextButton({ confirmDelete = false }) { Text("Annulla") } },
@@ -445,7 +445,7 @@ private fun CalendarMenu(
         )
         entry("Cambia i colori", onEditScale)
         entry("Cambia le date", onDates)
-        entry("Condividi la coperta", onShareImage)
+        entry("Condividi un'immagine", onShareImage)
         entry("Stampa lo schema", onSharePattern)
         entry("Guarda il meteo adesso", onRefresh)
         entry("Per i curiosi", onUpdates)
@@ -454,7 +454,7 @@ private fun CalendarMenu(
             Monitoring.STOPPED -> entry("Riprendi") { onMonitoring(true) }
             Monitoring.COMPLETED, null -> Unit
         }
-        entry("Elimina la coperta", onDelete)
+        entry("Elimina il lavoro", onDelete)
     }
 }
 
@@ -568,13 +568,14 @@ private fun DayCell(
     onClick: () -> Unit,
 ) {
     val day = view.days[date]
+    val marked = view.rowAt(date)?.marked == true
     val colors = day?.colors?.takeIf { state == DayState.PROVISIONAL || state == DayState.CONSOLIDATED }.orEmpty()
     val description = buildString {
         append(Texts.longDate(date)).append(". ").append(state.label)
         if (colors.isNotEmpty() && day?.value != null && view.scale != null) {
             append(". ").append(Texts.degrees(day.value)).append(", ").append(day.bands.joinToString(" e ") { view.scale.names[it] })
         }
-        if (day?.marked == true) append(". Riga fatta")
+        if (marked) append(". Riga fatta")
         if (date in view.memories) append(". C'è un ricordo")
     }
     Box(modifier, contentAlignment = Alignment.Center) {
@@ -592,7 +593,7 @@ private fun DayCell(
             val note = if (colors.isNotEmpty() && day?.value != null) "${Math.round(day.value)}°".replace('-', '−') else state.symbol
             if (note.isNotEmpty()) Text(note, color = ink, style = MaterialTheme.typography.labelSmall)
         }
-        if (day?.marked == true) Heart(Modifier.align(Alignment.TopEnd))
+        if (marked) Heart(Modifier.align(Alignment.TopEnd))
         if (date in view.memories) {
             Box(
                 Modifier.align(Alignment.BottomEnd).size(14.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface)
@@ -653,7 +654,7 @@ fun Legend(scale: ResolvedScale, reference: LocalDate) {
     val seasonal = definition.type == ScaleType.SEASONAL_PERCENTILE
     val boundaries = scale.boundariesFor(reference)
     Panel {
-        Text("I colori di questa coperta", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+        Text("I colori di questo lavoro", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         if (seasonal) {
             Muted(
                 if (boundaries == null) "Sto imparando com'è di solito il tempo da queste parti."
@@ -742,9 +743,9 @@ private fun PeriodDialog(period: DateRange, onDismiss: () -> Unit, onChange: (Da
 }
 
 @Composable
-fun MarkButton(marked: Boolean, enabled: Boolean, onMark: (Boolean) -> Unit) {
+fun MarkButton(label: String, marked: Boolean, onMark: (Boolean) -> Unit) {
     if (marked) SoftButton("Non è ancora fatta", Modifier.fillMaxWidth()) { onMark(false) }
-    else BigButton("Riga fatta!", enabled) { onMark(true) }
+    else BigButton(label) { onMark(true) }
 }
 
 @Composable

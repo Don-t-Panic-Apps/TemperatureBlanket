@@ -102,8 +102,8 @@ fun ScaleFields(draft: ScaleDraft, active: ScaleDefinition?, open: Boolean, onCh
             if (it != draft.type) onChange(draft.withType(it, active))
         }
         Muted(
-            if (absolute) "Freddo è blu, caldo è rosso: la coperta racconta le stagioni."
-            else "Un gennaio mite diventa caldo, un luglio fresco diventa freddo: la coperta racconta le sorprese.",
+            if (absolute) "Freddo è blu, caldo è rosso: il lavoro racconta le stagioni."
+            else "Un gennaio mite diventa caldo, un luglio fresco diventa freddo: il lavoro racconta le sorprese.",
         )
     }
     Tucked("Regola i colori uno per uno", open) {

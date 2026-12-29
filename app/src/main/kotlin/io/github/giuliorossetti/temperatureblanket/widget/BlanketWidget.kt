@@ -61,7 +61,7 @@ class BlanketWidget : AppWidgetProvider() {
         }
 
         private fun describe(view: CalendarView?): Pair<String, String> {
-            if (view == null) return "Cominciamo?" to "Tocca per la tua prima coperta"
+            if (view == null) return "Cominciamo?" to "Tocca per il tuo primo lavoro"
             val next = view.nextRow ?: return view.calendar.name to if (view.rows.isEmpty()) "Aspetta il primo colore" else "Sei in pari"
             val names = view.scale?.names.orEmpty()
             return Texts.capitalize(next.bands.joinToString(" e ") { names[it] }) to "${Texts.degrees(next.value ?: 0.0)}, ${Texts.shortDate(next.date)}"

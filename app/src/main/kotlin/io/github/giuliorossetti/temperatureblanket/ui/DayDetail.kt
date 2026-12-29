@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.giuliorossetti.temperatureblanket.core.Aggregate
+import io.github.giuliorossetti.temperatureblanket.core.Cadence
 import io.github.giuliorossetti.temperatureblanket.core.ScaleType
 import io.github.giuliorossetti.temperatureblanket.data.CalendarView
 import io.github.giuliorossetti.temperatureblanket.data.DayView
@@ -60,18 +61,31 @@ fun DayDetailContent(
 ) {
     val state = view.stateOf(date, now)
     val day = view.days[date]
+    // La riga a cui il giorno appartiene: lui stesso, oppure la sua settimana quando è completa.
+    val row = view.rowAt(date)
+    val weekly = view.blanket.cadence == Cadence.WEEK
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(Texts.longDate(date), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         if (day?.band != null && day.value != null) BandHeader(view, day, day.band, day.value)
+        if (weekly && day?.band != null) {
+            val names = view.scale?.names.orEmpty()
+            Panel {
+                Text("La sua settimana", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (row?.value == null) "Il colore arriva quando la settimana è completa."
+                    else "${Texts.capitalize(row.bands.joinToString(" e ") { names[it] })}, in media ${Texts.degrees(row.value)}.",
+                )
+            }
+        }
         Column {
             Text(state.label, style = MaterialTheme.typography.titleSmall)
             Muted(Texts.explain(view, date, state, now))
         }
-        if (day?.band != null || day?.marked == true) MarkButton(day.marked, day.band != null, onMark)
-        if (day?.band != null && view.rows.any { it.date < date && !it.marked }) {
+        if (row != null) MarkButton(Texts.done(view.blanket), row.marked, onMark)
+        if (row != null && view.rows.any { it.date < row.date && !it.marked }) {
             SoftButton("Fatte tutte fino a qui", Modifier.fillMaxWidth(), onClick = onMarkThrough)
         }
         memory()

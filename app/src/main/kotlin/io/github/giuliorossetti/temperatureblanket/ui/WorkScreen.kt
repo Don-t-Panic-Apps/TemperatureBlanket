@@ -28,6 +28,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.giuliorossetti.temperatureblanket.AppContainer
+import io.github.giuliorossetti.temperatureblanket.core.Cadence
+import io.github.giuliorossetti.temperatureblanket.core.Model
+import io.github.giuliorossetti.temperatureblanket.core.WorkRun
+import io.github.giuliorossetti.temperatureblanket.data.CalendarView
 import java.time.LocalDate
 
 /** Quanti gruppi di righe anticipare. */
@@ -68,20 +72,18 @@ fun WorkScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit) {
                 Title("Per ora hai finito")
                 Text("Posa i ferri e goditi il caldo.", textAlign = TextAlign.Center)
             } else {
-                Muted(
-                    if (run.dates.size == 1) Texts.longDate(run.dates.single())
-                    else "Da ${Texts.shortDate(run.dates.first())} a ${Texts.shortDate(run.dates.last())}",
-                )
+                Muted(Texts.span(view, run.dates.first(), run.dates.last()))
                 Title(Texts.capitalize(Texts.work(view.blanket, names, run)))
                 run.bands.mapNotNull { view.shades[colors[it]]?.shade }.takeIf { it.isNotEmpty() }?.let { Muted(it.joinToString(" e ")) }
+                WorkNotes(view, run)
                 Button({ mark(run.dates.take(1)) }, Modifier.fillMaxWidth().heightIn(min = 96.dp)) {
                     Text(
-                        if (run.dates.size == 1) "Fatto!" else "Un giorno fatto!",
+                        if (run.dates.size == 1) "Fatto!" else if (view.blanket.cadence == Cadence.DAY) "Un giorno fatto!" else "Una settimana fatta!",
                         style = MaterialTheme.typography.headlineMedium,
                     )
                 }
                 if (run.dates.size > 1) {
-                    SoftButton("Fatti tutti e ${run.dates.size}", Modifier.fillMaxWidth()) { mark(run.dates) }
+                    SoftButton(if (view.blanket.cadence == Cadence.DAY) "Fatti tutti e ${run.dates.size}" else "Fatte tutte e ${run.dates.size}", Modifier.fillMaxWidth()) { mark(run.dates) }
                 }
                 view.todo.drop(1).take(AHEAD).takeIf { it.isNotEmpty() }?.let { next ->
                     Text(
@@ -99,6 +101,29 @@ fun WorkScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit) {
         }
     }
 }
+
+/** Punti e posizione, i due numeri che servono a chi ha i ferri in mano. */
+@Composable
+private fun WorkNotes(view: CalendarView, run: WorkRun) {
+    val spec = view.blanket
+    Panel {
+        val starting = view.units.firstOrNull()?.end == run.dates.first()
+        Text(
+            if (starting) "Si comincia! ${Texts.castOn(spec)}." else Texts.capitalize(Texts.stitches(spec)),
+            Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center,
+        )
+        Text(Texts.position(view, run.dates.first(), run.dates.last()), Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        val left = (view.units.size - view.units.indexOfFirst { it.end == run.dates.first() }) * spec.dayHeightCm
+        when {
+            spec.model == Model.HAT && left <= CROWN_CM ->
+                Muted("Sei alla cupola: segui le diminuzioni del tuo schema, i punti calano a ogni giro.", Modifier.fillMaxWidth())
+            spec.model == Model.CUSTOM -> Muted("Se il tuo schema aumenta o cala i punti, segui lo schema: qui conta il colore.", Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/** Altezza della cupola di un cappellino, dove cominciano le diminuzioni. */
+private const val CROWN_CM = 7.0
 
 @Composable
 private fun Title(text: String) = Text(text, style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)

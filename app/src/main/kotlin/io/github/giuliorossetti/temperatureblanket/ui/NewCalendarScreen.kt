@@ -56,7 +56,9 @@ import io.github.giuliorossetti.temperatureblanket.AppContainer
 import io.github.giuliorossetti.temperatureblanket.api.Place
 import io.github.giuliorossetti.temperatureblanket.api.WeatherException
 import io.github.giuliorossetti.temperatureblanket.core.Aggregate
+import io.github.giuliorossetti.temperatureblanket.core.BlanketSizes
 import io.github.giuliorossetti.temperatureblanket.core.DateRange
+import io.github.giuliorossetti.temperatureblanket.core.Model
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -91,12 +93,13 @@ class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
     var message by mutableStateOf<String?>(null)
         private set
 
-    /** 0 luogo, 1 periodo, 2 colori. */
+    /** 0 luogo, 1 periodo, 2 modello, 3 colori. */
     var step by mutableIntStateOf(0)
     var name by mutableStateOf("")
     var start by mutableStateOf<LocalDate>(LocalDate.of(today.year, 1, 1))
     var end by mutableStateOf<LocalDate>(LocalDate.of(today.year, 12, 31))
     var aggregate by mutableStateOf(Aggregate.MEAN)
+    var model by mutableStateOf(Model.BLANKET)
     var scale by mutableStateOf(ScaleDraft(ScaleDefinition.absolutePreset))
 
     private var job: Job? = null
@@ -186,7 +189,7 @@ class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
             end.isBefore(start) -> "La data finale precede quella iniziale."
             start.isBefore(EARLIEST) -> "I dati cominciano dal ${Texts.date(EARLIEST)}."
             end.isAfter(start.plusYears(MAX_YEARS)) -> "Il periodo è troppo lungo."
-            step == 1 -> null
+            step < LAST_STEP -> null
             else -> scale.toDefinition().problem()
         }
 
@@ -198,6 +201,7 @@ class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
                 selected, DateRange(start, end), aggregate,
                 scale.toDefinition(),
                 name.trim().ifEmpty { selected.name },
+                BlanketSizes.default(DateRange(start, end).days, model).takeIf { model != Model.BLANKET },
             )
             container.scheduler.ensurePeriodic()
             container.scheduler.syncNow(id, force = false)
@@ -206,7 +210,8 @@ class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
     }
 }
 
-private val questions = listOf("Che cielo guardiamo?", "Quale tempo racconta?", "Di che colori la vuoi?")
+private const val LAST_STEP = 3
+private val questions = listOf("Che cielo guardiamo?", "Quale tempo racconta?", "Che cosa ne facciamo?", "Di che colori la vuoi?")
 
 @Composable
 fun NewCalendarScreen(container: AppContainer, key: String, onBack: () -> Unit, onCreated: (Long) -> Unit) {
@@ -222,7 +227,7 @@ fun NewCalendarScreen(container: AppContainer, key: String, onBack: () -> Unit, 
     BackHandler(enabled = model.step > 0) { back() }
 
     Scaffold(
-        topBar = { BackBar("Nuova coperta", ::back) },
+        topBar = { BackBar("Nuovo lavoro", ::back) },
         bottomBar = {
             Column(
                 Modifier.navigationBarsPadding().imePadding().padding(horizontal = 20.dp, vertical = 12.dp),
@@ -231,9 +236,9 @@ fun NewCalendarScreen(container: AppContainer, key: String, onBack: () -> Unit, 
                 val problem = model.problem
                 // Senza un posto il primo passo parla già da sé: niente avvisi prima ancora di cominciare.
                 if (problem != null && model.place != null) Text(problem, color = MaterialTheme.colorScheme.error)
-                BigButton(if (model.step < 2) "Avanti" else "Comincia la coperta", problem == null && !model.busy) {
+                BigButton(if (model.step < LAST_STEP) "Avanti" else "Cominciamo", problem == null && !model.busy) {
                     when {
-                        model.step < 2 -> model.step++
+                        model.step < LAST_STEP -> model.step++
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !container.notifier.isAllowed() ->
                             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                         else -> model.create(onCreated)
@@ -249,15 +254,16 @@ fun NewCalendarScreen(container: AppContainer, key: String, onBack: () -> Unit, 
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 val colors = model.scale.colors
-                Sheep(Color(colors[(model.step + 1) * (colors.size - 1) / 4]), Modifier.width(96.dp), hop = model.step)
+                Sheep(Color(colors[(model.step + 1) * (colors.size - 1) / 5]), Modifier.width(96.dp), hop = model.step)
                 Column {
-                    Muted("Passo ${model.step + 1} di 3")
+                    Muted("Passo ${model.step + 1} di ${LAST_STEP + 1}")
                     Text(questions[model.step], style = MaterialTheme.typography.headlineSmall)
                 }
             }
             when (model.step) {
                 0 -> PlaceStep(model) { locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
                 1 -> PeriodStep(model)
+                2 -> ModelStep(model)
                 else -> {
                     ScaleFields(model.scale, active = null, open = false) { model.scale = it }
                     Tucked("Come riassumo una giornata") { AggregateChoice(model.aggregate) { model.aggregate = it } }
@@ -310,6 +316,27 @@ private fun PlaceStep(model: NewCalendarViewModel, onUseDevice: () -> Unit) {
             hint = "Lascialo vuoto e lo trovo io dalle coordinate.",
         )
         SoftButton("Usa queste coordinate", onClick = model::useCoordinates)
+    }
+}
+
+@Composable
+private fun ModelStep(model: NewCalendarViewModel) {
+    ModelCards(model.model, model.scale.colors) { model.model = it }
+    val period = DateRange(model.start, model.end)
+    val spec = remember(model.model, period) { BlanketSizes.default(period.days, model.model) }
+    val units = spec.units(period).size
+    Panel {
+        if (model.model == Model.CUSTOM) {
+            Text("Per un maglione, uno scialle o quello che vuoi: porti il tuo schema, io ti dico il colore di ogni riga.")
+            Muted("Punti e righe li scrivi dopo, nel Cestino.")
+        } else {
+            Text("Con questo periodo viene ${Texts.size(spec, units)}", style = MaterialTheme.typography.titleMedium)
+            Text("${Texts.capitalize(Texts.pieces(spec, 1))} ${Texts.every(spec)}, circa ${Texts.stitches(spec)}.")
+            if (model.model == Model.HAT && BlanketSizes.propose(units.toLong(), spec).isEmpty()) {
+                Text("Per un cappellino servono circa 22 cm: ti conviene un periodo diverso.")
+            }
+            Muted("Con filato aran a maglia rasata. Misure, filato e punto si cambiano nel Cestino.")
+        }
     }
 }
 

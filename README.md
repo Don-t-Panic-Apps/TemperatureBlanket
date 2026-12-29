@@ -4,11 +4,13 @@
 
 # Temperature Blanket
 
-App Android nativa per chi lavora a maglia o all'uncinetto una coperta delle temperature: una riga al giorno, nel colore della temperatura di quel giorno. Dice quale filo usare per la prossima riga, mostra la coperta che cresce sui ferri e stima quanti gomitoli comprare. Ogni giorno prende il suo colore quando è interamente trascorso e i suoi dati sono completi.
+App Android nativa per chi lavora a maglia o all'uncinetto una coperta delle temperature, una sciarpa o un cappellino: una riga al giorno, nel colore della temperatura di quel giorno. Dice quale filo usare per la prossima riga, mostra la coperta che cresce sui ferri e stima quanti gomitoli comprare. Ogni giorno prende il suo colore quando è interamente trascorso e i suoi dati sono completi.
 
 ## Che cosa fa
 
 - **Anteprima della coperta** fino all'ultimo giorno colorato, con la prossima riga da lavorare e il codice del colore da copiare. "Immagina il resto" completa i giorni futuri con i colori dell'anno scorso.
+- **Quattro modelli**: coperta, sciarpa, cappellino e «modello mio», per seguire uno schema proprio (un maglione, uno scialle) con i colori del tempo. Una riga ogni giorno oppure ogni settimana, misure proposte o libere.
+- **Punti da avviare** e punti per riga, anche mentre lavori, con la riga a cui sei arrivato. Con un tuo campione diventano precisi.
 - **Stima dei gomitoli** per colore, partendo da misure proposte e dagli anni passati nella stessa località. La lista si può condividere.
 - **Tinte in commercio**: confronta i colori della coperta con oltre 5.000 tinte di 91 filati, sceglie le più vicine in una sola linea e apre pagina del produttore, rivenditori e ricerca fra i negozi.
 - **Località** da ricerca, da posizione approssimativa letta una sola volta, o da coordinate. Non serve mai la posizione in background.
@@ -117,9 +119,33 @@ Anche la copia automatica di Android è attiva, senza le foto, che ne supererebb
 | A quadrati | 1 | stesso filo a parità di superficie, codine a ogni quadrato |
 | Minima e massima | 2 | due righe al giorno, solo con i colori in base ai gradi |
 
+## Modelli e punti
+
+| Modello | Misure proposte (cm) | Note |
+|---|---|---|
+| Coperta | 75×100, 120×150, 150×200, 220×240 | tutti i disegni |
+| Sciarpa | 28×60, 30×160, 35×200 | tutti i disegni |
+| Cappellino | giro 42, 50; altezza 18, 22, 28 | in tondo, niente quadrati |
+| Modello mio | punti e righe del proprio schema | l'app dà solo i colori: forme e taglie restano nello schema |
+
+Una misura si propone solo se la lunghezza ottenibile sta fra l'85% e il 130% di quella usuale.
+
+**Punti** = larghezza × punti in 10 cm ÷ 10. Valori indicativi, sostituibili con quelli di un campione:
+
+| Filato | Ferri: rasata / legaccio | Uncinetto |
+|---|---|---|
+| Sottile | 28 / 26 | 22 |
+| Medio (DK) | 22 / 21 | 17 |
+| Aran | 18 / 17 | 14 |
+| Grosso | 14 / 13 | 11 |
+
+Lo zig-zag si arrotonda a multipli di 12, il cappellino a multipli di 8. All'uncinetto si aggiungono le catenelle per girare: una per la maglia bassa, tre per la alta. Le diminuzioni della cupola non sono calcolate, l'app le ricorda soltanto.
+
+**Righe settimanali.** Il colore è quello della media dei sette giorni (o della media di minime e massime) e arriva quando la settimana è completa. Le settimane si contano dal primo giorno del periodo; l'ultima può essere più corta.
+
 ## Stima dei gomitoli
 
-La larghezza è libera; la lunghezza dipende da giorni, righe al giorno e altezza di una riga. L'app propone le misure usuali (culla, plaid, letto singolo, matrimoniale) che si raggiungono con un numero intero di righe al giorno.
+La larghezza è libera; la lunghezza dipende da giorni, righe al giorno e altezza di una riga. Indicando una lunghezza, l'app sceglie il numero intero di righe che ci si avvicina di più.
 
 **Filo per riga**, in multipli della larghezza: maglia rasata e legaccio 4,1, maglia bassa 8, maglia alta 14. Per la maglia rasata il valore viene dal modello di Munden per i tessuti a maglia; gli altri sono approssimati dai consumi relativi misurati da [Interweave](https://interweave.com/article/knitting/yarn-usage-knitting-vs-crochet-experiment) e dalle altezze tipiche delle righe. Chi misura il filo di una propria riga di prova può sostituirlo alla stima, ed è la scelta più precisa.
 

@@ -131,7 +131,7 @@ private fun LazyListScope.preview(
         return
     }
     val changes = view.changesWith(candidate)
-    val colored = view.days.values.count { it.band != null }
+    val colored = view.rows.size
     item {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
@@ -142,11 +142,11 @@ private fun LazyListScope.preview(
                 },
                 style = MaterialTheme.typography.titleLarge,
             )
-            Muted("È solo una prova: la coperta resta com'è finché non decidi.")
+            Muted("È solo una prova: il lavoro resta com'è finché non decidi.")
             val colors = remember(view, candidate) {
-                view.calendar.period.dates().map { date ->
-                    view.days[date]?.takeIf { it.band != null }?.value?.let { candidate.bandOf(date, it) }?.let(candidate.definition.colors::get)
-                }.toList()
+                view.units.map { unit ->
+                    view.rowAt(unit.end)?.value?.let { candidate.bandOf(unit.end, it) }?.let(candidate.definition.colors::get)
+                }
             }
             FoldedBlanket(colors, Modifier.fillMaxWidth().height(120.dp))
             BigButton("Mi piace, usa questi") { model.accept(onDone) }

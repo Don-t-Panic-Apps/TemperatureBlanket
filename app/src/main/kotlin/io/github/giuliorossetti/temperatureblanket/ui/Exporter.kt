@@ -25,13 +25,13 @@ import androidx.core.content.FileProvider
 import androidx.core.content.res.ResourcesCompat
 import io.github.giuliorossetti.temperatureblanket.R
 import io.github.giuliorossetti.temperatureblanket.core.Palette
+import io.github.giuliorossetti.temperatureblanket.core.Model
 import io.github.giuliorossetti.temperatureblanket.core.Pattern
 import io.github.giuliorossetti.temperatureblanket.core.WorkRun
 import io.github.giuliorossetti.temperatureblanket.core.YarnEstimate
 import io.github.giuliorossetti.temperatureblanket.data.CalendarView
 import java.io.File
 import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -52,7 +52,7 @@ class Exporter(private val context: Context) {
     suspend fun image(view: CalendarView): File = withContext(Dispatchers.Default) {
         val bitmap = drawBitmap(WIDTH, HEIGHT) {
             drawRect(Color(PAPER))
-            val done = view.calendar.period.dates().map { view.days[it]?.colors?.ifEmpty { null } }.toList()
+            val done = view.unitColors
             val ratio = BlanketPainter.ratio(view.blanket, done.size)
             val box = Rect(110f, 90f, WIDTH - 110f, 1090f)
             val width = min(box.width, box.height * ratio)
@@ -93,15 +93,14 @@ class Exporter(private val context: Context) {
         val spec = view.blanket
         sheet.text(view.calendar.name, paint(lettering, 24f), 30f)
         sheet.text("Dal ${Texts.date(view.calendar.startDate)} al ${Texts.date(view.calendar.endDate)}", paint(body, 11f, MUTED), 16f)
-        val size = if (spec.pattern == Pattern.SQUARES) spec.columns * spec.squareCm else spec.widthCm
-        val length = spec.lengthCm(view.calendar.period.days).roundToInt()
         sheet.text(
-            "${spec.pattern.label}, ${spec.technique.label.lowercase()}, filato ${spec.weight.label.lowercase()}. " +
-                "Finita misura $size × $length cm, ${Texts.pieces(spec, 1)} al giorno" +
+            "${spec.model.label} ${spec.pattern.label.lowercase()}, ${spec.technique.label.lowercase()}, filato ${spec.weight.label.lowercase()}. " +
+                (if (spec.model == Model.CUSTOM) "Si fa " else "Alla fine misura ${Texts.size(spec, view.units.size)}, ") + "${Texts.pieces(spec, 1)} ${Texts.every(spec)}" +
                 (if (spec.pattern == Pattern.MIN_MAX) " per colore, prima la minima e poi la massima." else ".") +
                 if (spec.pattern == Pattern.SQUARES) " Ogni fila ha ${spec.columns} quadrati." else "",
-            paint(body, 11f, MUTED), 24f,
+            paint(body, 11f, MUTED), 18f,
         )
+        sheet.text("${Texts.castOn(spec)}. In tutto ${if (spec.model == Model.CUSTOM) Texts.total(spec, view.units.size) else Texts.rows(spec, view.units.size * spec.rowsPerUnit)}.", paint(body, 12f), 26f)
         sheet.text("I colori", paint(lettering, 16f), 22f)
         scale.definition.colors.forEachIndexed { index, color ->
             val shade = view.shades[color]?.let { ", ${it.lineName} ${it.shade}" }.orEmpty()
@@ -112,13 +111,15 @@ class Exporter(private val context: Context) {
         sheet.text("Le righe, dalla prima", paint(lettering, 16f), 22f)
         val marked = view.rows.filter { it.marked }.mapTo(HashSet()) { it.date }
         for (run in WorkRun.group(view.rows.map { it.date to it.bands })) {
-            val dates = if (run.dates.size == 1) Texts.date(run.dates.single()) else "${Texts.date(run.dates.first())} – ${Texts.date(run.dates.last())}"
+            val dates = (view.unitAt(run.dates.first())?.start ?: run.dates.first()).let { from ->
+                if (from == run.dates.last()) Texts.date(from) else "${Texts.date(from)} – ${Texts.date(run.dates.last())}"
+            }
             sheet.color(
                 run.bands.map(scale.definition.colors::get), "${Texts.capitalize(Texts.work(spec, scale.names, run))}   $dates",
                 checked = run.dates.all { it in marked },
             )
         }
-        if (view.rows.size < view.calendar.period.days) {
+        if (view.rows.size < view.units.size) {
             sheet.gap(8f)
             sheet.text("I giorni che mancano non hanno ancora un colore: ristampa lo schema più avanti.", paint(body, 11f, MUTED), 16f)
         }

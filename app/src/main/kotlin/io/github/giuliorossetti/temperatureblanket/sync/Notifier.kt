@@ -33,11 +33,14 @@ class Notifier(private val context: Context, private val repository: CalendarRep
     suspend fun notifyColored(calendarId: Long, dates: List<LocalDate>) {
         if (dates.isEmpty() || !isAllowed()) return
         val view = repository.observe(calendarId).first() ?: return
-        val single = dates.singleOrNull()?.let { view.days[it] }
+        // Con una riga a settimana si avvisa quando la settimana è completa, non ogni giorno.
+        val rows = dates.mapNotNull(view::rowAt).distinctBy { it.date }
+        if (rows.isEmpty()) return
+        val single = rows.singleOrNull()
         val text = when {
-            single?.value != null && single.band != null && view.scale != null ->
-                "${Texts.longDate(single.date)}, ${Texts.degrees(single.value)}: tocca a una riga ${view.scale.names[single.band]}."
-            else -> "${dates.size} colori nuovi, dal ${Texts.date(dates.first())} al ${Texts.date(dates.last())}. Con calma, un punto alla volta."
+            single?.value != null && view.scale != null ->
+                "${Texts.longDate(single.date)}, ${Texts.degrees(single.value)}: tocca a ${single.bands.joinToString(" e ") { view.scale.names[it] }}."
+            else -> "${rows.size} colori nuovi, dal ${Texts.date(rows.first().date)} al ${Texts.date(rows.last().date)}. Con calma, un punto alla volta."
         }
         post(calendarId, CHANNEL, "Colori nuovi", calendarId.toInt(), view.calendar.name, text)
     }
@@ -48,7 +51,7 @@ class Notifier(private val context: Context, private val repository: CalendarRep
         val names = view.scale?.names ?: return
         val text = run {
             val work = Texts.work(view.blanket, names, run)
-            if (work.startsWith("un")) "Quando hai voglia c'è $work." else "Quando hai voglia ci sono $work."
+            if (work.startsWith("un") && "," !in work) "Quando hai voglia c'è $work." else "Quando hai voglia ci sono $work."
         }
         post(view.calendar.id, REMINDERS, "Promemoria", REMINDER_ID, "Un po' di tempo per ${view.calendar.name}?", text)
     }

@@ -74,7 +74,7 @@ fun HomeScreen(container: AppContainer, onOpen: (Long) -> Unit, onNew: () -> Uni
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Le mie coperte", style = MaterialTheme.typography.headlineSmall) },
+                title = { Text("I miei lavori", style = MaterialTheme.typography.headlineSmall) },
                 actions = {
                     ActionIcon(R.drawable.ic_button, "Impostazioni", onClick = onSettings)
                     ActionIcon(R.drawable.ic_info, "Fonti e licenze") { showInfo = true }
@@ -84,7 +84,7 @@ fun HomeScreen(container: AppContainer, onOpen: (Long) -> Unit, onNew: () -> Uni
         floatingActionButton = {
             ExtendedFloatingActionButton(onNew, shape = CircleShape, containerColor = MaterialTheme.colorScheme.primary) {
                 Icon(painterResource(R.drawable.ic_add), null)
-                Text("Nuova coperta", Modifier.padding(start = 12.dp))
+                Text("Nuovo lavoro", Modifier.padding(start = 12.dp))
             }
         },
     ) { padding ->
@@ -144,10 +144,10 @@ private fun Greeting(list: List<CalendarView>) {
 private fun ShelfBlanket(view: CalendarView, onClick: () -> Unit) {
     val done = remember(view) { 
         val strands = view.blanket.pattern.strands
-        view.calendar.period.dates().flatMap { date ->
-            val colors = view.days[date]?.colors.orEmpty()
+        view.unitColors.flatMap { unit ->
+            val colors = unit.orEmpty()
             List(strands) { colors.getOrNull(it) }
-        }.toList()
+        }
     }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = onClick),
@@ -159,13 +159,13 @@ private fun ShelfBlanket(view: CalendarView, onClick: () -> Unit) {
         Text(
             when {
                 view.rows.isEmpty() -> "Aspetta il primo colore"
-                todo == 0 && view.rows.size.toLong() == view.calendar.period.days -> "Finita!"
+                todo == 0 && view.rows.size == view.units.size -> "Finito!"
                 todo == 0 -> "Sei in pari"
                 todo == 1 -> "Una riga da fare"
                 else -> "$todo righe da fare"
             },
         )
-        Muted("Dal ${Texts.date(view.calendar.startDate)} al ${Texts.date(view.calendar.endDate)}")
+        Muted("${view.blanket.model.label}, dal ${Texts.date(view.calendar.startDate)} al ${Texts.date(view.calendar.endDate)}")
         if (view.unseen.isNotEmpty()) {
             Text(
                 if (view.unseen.size == 1) "Un colore nuovo" else "${view.unseen.size} colori nuovi",

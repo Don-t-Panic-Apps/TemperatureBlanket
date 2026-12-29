@@ -9,9 +9,11 @@ import androidx.room.PrimaryKey
 import io.github.giuliorossetti.temperatureblanket.core.AcquisitionStatus
 import io.github.giuliorossetti.temperatureblanket.core.Aggregate
 import io.github.giuliorossetti.temperatureblanket.core.BlanketSpec
+import io.github.giuliorossetti.temperatureblanket.core.Cadence
 import io.github.giuliorossetti.temperatureblanket.core.DateRange
 import io.github.giuliorossetti.temperatureblanket.core.DayProgress
 import io.github.giuliorossetti.temperatureblanket.core.DayStatistics
+import io.github.giuliorossetti.temperatureblanket.core.Model
 import io.github.giuliorossetti.temperatureblanket.core.Pattern
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
 import io.github.giuliorossetti.temperatureblanket.core.ScaleType
@@ -208,13 +210,23 @@ data class BlanketEntity(
     val sampleRowMetres: Double?,
     @ColumnInfo(defaultValue = "ROWS") val pattern: Pattern,
     @ColumnInfo(defaultValue = "10") val squareCm: Int,
+    @ColumnInfo(defaultValue = "BLANKET") val model: Model,
+    @ColumnInfo(defaultValue = "DAY") val cadence: Cadence,
+    val swatchStitches: Double?,
+    val swatchRows: Double?,
+    val customStitches: Int?,
+    val customRows: Int?,
 ) {
     constructor(calendarId: Long, spec: BlanketSpec) : this(
         calendarId, spec.widthCm, spec.rowsPerDay, spec.weight, spec.technique, spec.ballMetres, spec.sampleRowMetres,
-        spec.pattern, spec.squareCm,
+        spec.pattern, spec.squareCm, spec.model, spec.cadence, spec.swatchStitches, spec.swatchRows,
+        spec.customStitches, spec.customRows,
     )
 
-    fun toSpec() = BlanketSpec(widthCm, rowsPerDay, weight, technique, ballMetres, sampleRowMetres, pattern, squareCm)
+    fun toSpec() = BlanketSpec(
+        widthCm, rowsPerDay, weight, technique, ballMetres, sampleRowMetres, pattern, squareCm,
+        model, cadence, swatchStitches, swatchRows, customStitches, customRows,
+    )
 }
 
 /**

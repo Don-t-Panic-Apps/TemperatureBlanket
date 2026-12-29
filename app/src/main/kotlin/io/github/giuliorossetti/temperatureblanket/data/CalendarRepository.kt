@@ -3,22 +3,23 @@ package io.github.giuliorossetti.temperatureblanket.data
 import androidx.room.withTransaction
 import io.github.giuliorossetti.temperatureblanket.api.Place
 import io.github.giuliorossetti.temperatureblanket.core.Aggregate
+import io.github.giuliorossetti.temperatureblanket.core.BandYarn
 import io.github.giuliorossetti.temperatureblanket.core.Bands
 import io.github.giuliorossetti.temperatureblanket.core.BlanketSizes
 import io.github.giuliorossetti.temperatureblanket.core.BlanketSpec
+import io.github.giuliorossetti.temperatureblanket.core.Cadence
 import io.github.giuliorossetti.temperatureblanket.core.ColorNames
 import io.github.giuliorossetti.temperatureblanket.core.DateRange
 import io.github.giuliorossetti.temperatureblanket.core.LineMatch
+import io.github.giuliorossetti.temperatureblanket.core.Pattern
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
 import io.github.giuliorossetti.temperatureblanket.core.ScaleType
 import io.github.giuliorossetti.temperatureblanket.core.SeasonalPercentiles
 import io.github.giuliorossetti.temperatureblanket.core.ShadeMatch
-import io.github.giuliorossetti.temperatureblanket.core.YarnEstimate
-import io.github.giuliorossetti.temperatureblanket.core.YarnEstimator
-import io.github.giuliorossetti.temperatureblanket.core.BandYarn
-import io.github.giuliorossetti.temperatureblanket.core.Pattern
 import io.github.giuliorossetti.temperatureblanket.core.Stash
 import io.github.giuliorossetti.temperatureblanket.core.WorkRun
+import io.github.giuliorossetti.temperatureblanket.core.YarnEstimate
+import io.github.giuliorossetti.temperatureblanket.core.YarnEstimator
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
@@ -46,6 +47,12 @@ data class ResolvedScale(val scale: ScaleEntity, val seasonalThresholds: Map<Int
     }
 
     fun bandOf(date: LocalDate, value: Double): Int? = boundariesFor(date)?.let { Bands.indexOf(value, it) }
+
+    /** Fasce da lavorare per questi valori: una, oppure minima e massima. Null se manca qualcosa. */
+    fun bandsOf(pattern: Pattern, date: LocalDate, value: Double?, min: Double?, max: Double?): List<Int>? {
+        val values = if (pattern == Pattern.MIN_MAX) listOf(min, max) else listOf(value)
+        return values.map { it?.let { known -> bandOf(date, known) } ?: return null }
+    }
 }
 
 data class DayView(
@@ -78,8 +85,39 @@ data class CalendarView(
     val stash: Map<Int, Int>,
     val memories: Map<LocalDate, DayMemoryEntity>,
 ) {
-    /** Righe con un colore, in ordine di lavorazione. */
-    val rows: List<DayView> = days.values.filter { it.band != null }.sortedBy { it.date }
+    /** I giorni o le settimane raccontati da ogni riga, in ordine di lavorazione. */
+    val units: List<DateRange> = blanket.units(calendar.period)
+
+    /**
+     * Righe con un colore, in ordine di lavorazione. Una settimana ha la media dei suoi giorni, porta la data
+     * dell'ultimo e compare solo quando sono arrivati tutti.
+     */
+    val rows: List<DayView> = units.mapNotNull { unit ->
+        if (blanket.cadence == Cadence.DAY) days[unit.end]?.takeIf { it.band != null } else week(unit)
+    }
+    private val byUnit = rows.associateBy { it.date }
+
+    private fun week(unit: DateRange): DayView? {
+        val colored = unit.dates().map { date -> days[date]?.takeIf { it.band != null } ?: return null }.toList()
+        val resolved = scale ?: return null
+        fun mean(pick: (DayView) -> Double?): Double? = colored.map { pick(it) ?: return null }.average()
+        val value = mean { it.value } ?: return null
+        val band = resolved.bandOf(unit.end, value) ?: return null
+        val bands = resolved.bandsOf(
+            blanket.pattern, unit.end, value, mean { it.statistics?.values?.min }, mean { it.statistics?.values?.max },
+        ) ?: return null
+        val palette = resolved.definition.colors
+        return colored.last().copy(value = value, band = band, color = palette[band], bands = bands, colors = bands.map(palette::get))
+    }
+
+    /** Il giorno o la settimana a cui appartiene la data; null se il lavoro finisce prima. */
+    fun unitAt(date: LocalDate): DateRange? =
+        units.getOrNull(((date.toEpochDay() - calendar.startDate.toEpochDay()) / blanket.cadence.days).toInt())?.takeIf { date in it }
+
+    fun rowAt(date: LocalDate): DayView? = unitAt(date)?.let { byUnit[it.end] }
+
+    /** I colori di ogni riga dell'intero lavoro, null dove non ci sono ancora. */
+    val unitColors: List<List<Int>?> by lazy { units.map { byUnit[it.end]?.colors } }
 
     /** La prossima riga da lavorare: la prima colorata e non ancora fatta. */
     val nextRow: DayView? = rows.firstOrNull { !it.marked }
@@ -103,7 +141,7 @@ data class CalendarView(
         rows.filter { it.acquisition?.seen == false }.map { it.date }
 
     /** Giorni che cambierebbero fascia o colore adottando la scala proposta. */
-    fun changesWith(candidate: ResolvedScale): List<ScaleChange> = days.values.mapNotNull { day ->
+    fun changesWith(candidate: ResolvedScale): List<ScaleChange> = rows.mapNotNull { day ->
         val value = day.value ?: return@mapNotNull null
         val from = day.band ?: return@mapNotNull null
         val to = candidate.bandOf(day.date, value) ?: return@mapNotNull null
@@ -197,7 +235,7 @@ class CalendarRepository(private val db: AppDatabase, private val clock: Clock =
             val band = if (day.isColorable && value != null) scale?.bandOf(day.date, value) else null
             val bands = when {
                 band == null || scale == null -> emptyList()
-                pattern == Pattern.MIN_MAX -> strands(scale, day.date, current?.values?.min, current?.values?.max).orEmpty()
+                pattern == Pattern.MIN_MAX -> scale.bandsOf(pattern, day.date, value, current?.values?.min, current?.values?.max).orEmpty()
                 else -> listOf(band)
             }
             day.date to DayView(
@@ -217,16 +255,13 @@ class CalendarRepository(private val db: AppDatabase, private val clock: Clock =
         }
     }
 
-    private fun strands(scale: ResolvedScale, date: LocalDate, min: Double?, max: Double?): List<Int>? {
-        return listOf(scale.bandOf(date, min ?: return null) ?: return null, scale.bandOf(date, max ?: return null) ?: return null)
-    }
-
     suspend fun create(
         place: Place,
         period: DateRange,
         aggregate: Aggregate,
         definition: ScaleDefinition,
         name: String = place.name,
+        blanket: BlanketSpec? = null,
     ): Long = db.withTransaction {
         definition.problem()?.let { throw IllegalArgumentException(it) }
         val locationId = calendars.findLocation(place.latitude, place.longitude, place.zoneId)?.id
@@ -243,6 +278,7 @@ class CalendarRepository(private val db: AppDatabase, private val clock: Clock =
             ),
         )
         calendars.activateScale(id, insertScale(id, definition, ZoneId.of(place.zoneId)))
+        blanket?.let { setBlanket(id, it) }
         id
     }
 
@@ -370,23 +406,20 @@ class CalendarRepository(private val db: AppDatabase, private val clock: Clock =
         val years = history.groupingBy { it.date.year }.eachCount().filterValues { it >= MIN_DAYS_IN_YEAR }
             .keys.sorted().takeLast(ESTIMATE_YEARS)
         return YarnEstimator.estimate(
-            view.calendar.period, view.rows.associate { it.date to it.bands },
+            view.units.map { it.end }, view.rows.associate { it.date to it.bands },
             scale.definition.colors.size, years, view.blanket,
-        ) { year, date ->
-            val day = days[YarnEstimator.sameDay(date, year)]
-            if (view.blanket.pattern == Pattern.MIN_MAX) strands(scale, date, day?.min, day?.max)
-            else day?.value(view.calendar.aggregate)?.let { scale.bandOf(date, it) }?.let(::listOf)
+        ) { year, end ->
+            val unit = requireNotNull(view.unitAt(end))
+            // Una settimana a cavallo di capodanno comincia nell'anno storico precedente.
+            val same = unit.dates().map { days[YarnEstimator.sameDay(it, year - (end.year - it.year))] }.toList()
+            fun mean(pick: (HistoryDayEntity) -> Double?): Double? {
+                return same.map { day -> day?.let(pick) ?: return null }.average()
+            }
+            scale.bandsOf(view.blanket.pattern, end, mean { it.value(view.calendar.aggregate) }, mean { it.min }, mean { it.max })
         }
     }
 
-    suspend fun markSeen(calendarId: Long) = weather.markSeen(calendarId)
-
-    suspend fun delete(calendarId: Long) = calendars.delete(calendarId)
-
-    suspend fun hasActive(): Boolean = calendars.activeIds().isNotEmpty()
-
-    companion object {
-        /** Anni passati su cui si basa la stima dei giorni futuri. */
+    /** Anni passati su cui si basa la stima dei giorni futuri. */
         const val ESTIMATE_YEARS = 10
         private const val MIN_DAYS_IN_YEAR = 360
     }

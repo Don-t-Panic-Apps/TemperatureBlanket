@@ -36,13 +36,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.giuliorossetti.temperatureblanket.core.Cadence
+import io.github.giuliorossetti.temperatureblanket.core.Model
 import io.github.giuliorossetti.temperatureblanket.core.Palette
 import io.github.giuliorossetti.temperatureblanket.core.Pattern
 import io.github.giuliorossetti.temperatureblanket.core.YarnEstimate
 import io.github.giuliorossetti.temperatureblanket.data.CalendarView
 import io.github.giuliorossetti.temperatureblanket.data.DayView
 import java.time.LocalDate
-import kotlin.math.roundToInt
 
 /** Quanti giorni mostrare da vicino. */
 private const val CLOSE_UP = 7
@@ -57,31 +58,34 @@ fun ColumnScope.BlanketTab(
     onWork: () -> Unit,
 ) {
     var imagine by rememberSaveable { mutableStateOf(false) }
-    val done = remember(view) { view.calendar.period.dates().map { view.days[it]?.colors?.ifEmpty { null } }.toList() }
+    val done = remember(view) { view.unitColors }
     val sample = yarn?.sample.orEmpty()
     val imagined = remember(view, sample, imagine) {
         val colors = view.scale?.definition?.colors.orEmpty()
-        if (!imagine) emptyList() else view.calendar.period.dates().map { day -> sample[day]?.mapNotNull(colors::getOrNull) }.toList()
+        if (!imagine) emptyList() else view.units.map { unit -> sample[unit.end]?.mapNotNull(colors::getOrNull) }
     }
     val last = view.rows.lastOrNull()
     val spec = view.blanket
-    val days = view.calendar.period.days
+    val units = view.units.size
 
     Companion(view, onMark, onWork)
     yarn?.let { LowYarn(view, it) }
     Blanket(
         done, imagined, spec,
-        description = "Anteprima della coperta: ${view.rows.size} giorni colorati su $days" +
+        description = "Anteprima, ${spec.model.label.lowercase()}: ${Texts.units(spec, view.rows.size)} su $units" +
             (last?.let { ", fino al ${Texts.date(it.date)}" } ?: ""),
     )
     if (last != null) {
         Text(
-            if (spec.pattern == Pattern.SQUARES) "${view.rows.size} quadrati su $days. Finita sarà ${spec.columns * spec.squareCm} × ${spec.lengthCm(days).roundToInt()} cm."
-            else if (view.rows.size.toLong() == days) "Eccola, tutta intera: ${spec.widthCm} × ${spec.lengthCm(days).roundToInt()} cm."
-            else "Lavorata fin qui sarebbe lunga ${spec.lengthCm(view.rows.size.toLong()).roundToInt()} cm, larga ${spec.widthCm}.",
+            when {
+                view.rows.size == units -> "Eccolo, tutto intero: ${Texts.total(spec, units)}."
+                spec.model == Model.CUSTOM -> "Hai i colori di ${Texts.total(spec, view.rows.size)} su ${Texts.total(spec, units)}."
+                spec.pattern == Pattern.SQUARES -> "${view.rows.size} quadrati su $units. Alla fine misurerà ${Texts.size(spec, units)}."
+                else -> "Con i colori arrivati fin qui misurerebbe ${Texts.size(spec, view.rows.size)}, alla fine ${Texts.size(spec, units)}."
+            },
         )
     }
-    if (view.rows.size < days) {
+    if (view.rows.size < units) {
         SoftButton(if (imagine) "Torna a oggi" else "Immagina come sarà", Modifier.fillMaxWidth()) {
             imagine = !imagine
             if (imagine && sample.isEmpty()) onNeedHistory()
@@ -117,6 +121,7 @@ private fun Companion(view: CalendarView, onMark: (LocalDate, Boolean) -> Unit, 
         BigButton(Texts.done(view.blanket)) { onMark(next.date, true) }
         SoftButton("Mi metto a lavorare", Modifier.fillMaxWidth(), onClick = onWork)
         val left = view.rows.count { !it.marked }
+        Muted("${Texts.position(view, next.date, next.date)}, ${Texts.stitches(view.blanket)}.")
         if (left > 1) Muted("Ne hai $left che ti aspettano, con calma. Se sei più avanti, tocca un giorno e segna tutto fino a lì.")
     }
 }
@@ -124,7 +129,7 @@ private fun Companion(view: CalendarView, onMark: (LocalDate, Boolean) -> Unit, 
 @Composable
 private fun NextRow(view: CalendarView, day: DayView) {
     val names = view.scale?.names ?: return
-    Muted(Texts.longDate(day.date))
+    Muted(Texts.span(view, day.date))
     Text(Texts.capitalize(day.bands.joinToString(" e ") { names[it] }), style = MaterialTheme.typography.headlineSmall)
     Text("${Texts.degrees(day.value ?: 0.0)}, ${Texts.pieces(view.blanket, 1)}" + if (day.bands.size > 1) " per colore" else "")
     day.colors.mapNotNull { view.shades[it]?.shade }.takeIf { it.isNotEmpty() }?.let { Muted("Filato ${it.joinToString(" e ")}") }
@@ -142,8 +147,7 @@ private fun LowYarn(view: CalendarView, yarn: YarnEstimate) {
             Text(
                 when (stash.daysLeft) {
                     0 -> "Quello che hai in casa è agli sgoccioli."
-                    1 -> "Ti basta ancora per un giorno di quel colore."
-                    else -> "Ti basta ancora per ${stash.daysLeft} giorni di quel colore."
+                    else -> "Ti basta ancora per ${Texts.pieces(view.blanket, stash.daysLeft)}."
                 } + " Ricompralo finché trovi lo stesso bagno.",
             )
         }
@@ -154,8 +158,8 @@ private fun LowYarn(view: CalendarView, yarn: YarnEstimate) {
 private fun Resting(view: CalendarView) {
     val (title, text) = when {
         view.rows.isEmpty() -> "Ferri pronti" to "Il primo colore arriva appena finisce il primo giorno."
-        view.rows.size.toLong() == view.calendar.period.days -> "Finita, che meraviglia!" to "Un filo per ogni giorno, tutti al loro posto."
-        else -> "Sei in pari" to "Riposa pure le mani: il prossimo colore arriva domani."
+        view.rows.size == view.units.size -> "Finito, che meraviglia!" to "Ogni filo è al suo posto."
+        else -> "Sei in pari" to "Riposa pure le mani: il prossimo colore arriva " + if (view.blanket.cadence == Cadence.DAY) "domani." else "a fine settimana."
     }
     Text(title, style = MaterialTheme.typography.headlineSmall)
     Text(text)
@@ -182,7 +186,7 @@ private fun KnittedRow(day: DayView, view: CalendarView, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.widthIn(min = 84.dp).padding(start = 4.dp)) {
-            Text(Texts.shortDate(day.date), style = MaterialTheme.typography.labelLarge)
+            Text(if (view.blanket.cadence == Cadence.DAY) Texts.shortDate(day.date) else "fino a ${Texts.shortDate(day.date)}", style = MaterialTheme.typography.labelLarge)
             Muted(Texts.degrees(day.value ?: 0.0))
         }
         Box(

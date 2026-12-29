@@ -55,11 +55,11 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         container.reminders.current = changed
     }
 
-    fun export(resolver: ContentResolver, uri: Uri) = run("Fatto: la tua coperta è al sicuro. Tieni il file in un posto che non sia questo telefono.") {
+    fun export(resolver: ContentResolver, uri: Uri) = run("Fatto: il tuo lavoro è al sicuro. Tieni il file in un posto che non sia questo telefono.") {
         container.backup.export(resolver.openOutputStream(uri, "wt") ?: throw IOException())
     }
 
-    fun restore(resolver: ContentResolver, uri: Uri) = run("Bentornate, coperte! È tutto al suo posto.") {
+    fun restore(resolver: ContentResolver, uri: Uri) = run("Bentornati! È tutto al suo posto.") {
         container.repository.observeIds().first().forEach(container.scheduler::cancel)
         (resolver.openInputStream(uri) ?: throw IOException()).use { container.backup.restore(it) }
         if (container.repository.hasActive()) {
@@ -76,7 +76,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
                 block()
                 success
             } catch (e: BackupException) {
-                "${e.message} Le coperte di adesso non sono state toccate."
+                "${e.message} I lavori di adesso non sono stati toccati."
             } catch (_: IOException) {
                 "Non riesco a usare quel file. Provane un altro."
             } finally {
@@ -113,7 +113,7 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             Section("Metti al sicuro il lavoro") {
-                Text("Una copia con coperte, righe fatte, lana e ricordi. Falla ogni tanto, e sempre prima di cambiare telefono.")
+                Text("Una copia con lavori, righe fatte, lana e ricordi. Falla ogni tanto, e sempre prima di cambiare telefono.")
                 BigButton("Salva una copia", enabled = !model.busy) { save.launch("temperature-blanket-${LocalDate.now(container.clock)}.zip") }
                 SoftButton("Recupera da una copia", Modifier.fillMaxWidth(), enabled = !model.busy) {
                     open.launch(arrayOf("application/zip", "application/octet-stream"))
@@ -145,7 +145,7 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { restoring = null },
             title = { Text("Recupero la copia?") },
-            text = { Text("Prende il posto di tutte le coperte che ci sono adesso. Se ti servono, salvane prima una copia.") },
+            text = { Text("Prende il posto di tutti i lavori che ci sono adesso. Se ti servono, salvane prima una copia.") },
             confirmButton = {
                 TextButton({
                     restoring = null
