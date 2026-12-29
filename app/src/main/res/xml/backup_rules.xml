@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Le foto supererebbero i 25 MB della copia automatica, che allora salterebbe del tutto. -->
+<full-backup-content>
+    <exclude domain="file" path="photos/" />
+</full-backup-content>

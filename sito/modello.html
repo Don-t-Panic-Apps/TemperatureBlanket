@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="$lang">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+$redirect
+<title>$title</title>
+<meta name="description" content="$description">
+<meta property="og:title" content="$title">
+<meta property="og:description" content="$description">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#FBF0F1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#2B1D24" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="${base}logo.svg">
+<link rel="stylesheet" href="${base}stile.css">
+</head>
+<body>
+<a class="skip" href="#main">$skip</a>
+<canvas id="scarf" aria-hidden="true"></canvas>
+<header>
+<p class="brand"><img src="${base}logo.svg" alt="" width="40" height="40"> Temperature Blanket</p>
+<nav><a href="#install">$nav_install</a> <a href="$other_href" hreflang="$other" lang="$other" data-lingua="$other">$other_name</a></nav>
+</header>
+<main id="main">
+<section class="hero">
+<div>
+<h1>$h1</h1>
+<p class="lead">$lead</p>
+$button
+</div>
+<figure class="view">
+<canvas id="window" role="img" aria-label="$window_alt"></canvas>
+<figcaption><i id="dot"></i><span><b id="date"></b><span id="what"></span></span><button id="play" type="button"></button></figcaption>
+<label for="day" class="hidden">$day_label</label><input id="day" type="range" min="0" max="364" value="30">
+</figure>
+</section>
+
+<section>
+<h2>$how_title</h2>
+<canvas id="roll" aria-hidden="true"></canvas>
+<ol class="how">
+$how
+</ol>
+</section>
+
+<section class="look">
+<div id="story" class="story">
+<div id="pin" class="pin">
+<h2>$shots_title</h2>
+<div class="device"><div id="phone" class="phone"><div id="screens"></div></div></div>
+<ol>
+$shots
+</ol>
+<p id="dots" class="dots"></p>
+</div>
+</div>
+</section>
+
+<section class="lab">
+<h2>$make_title</h2>
+<p>$make_text</p>
+<div class="bench">
+<form name="lab" id="lab">
+<fieldset><legend>$lab_palette</legend>
+$palettes
+</fieldset>
+<fieldset><legend>$lab_model</legend>
+$models
+</fieldset>
+<fieldset><legend>$lab_pattern</legend>
+$patterns
+</fieldset>
+</form>
+<div class="made"><canvas id="cloth" role="img" aria-label="$makes_alt"></canvas><p id="result" role="status"></p></div>
+</div>
+</section>
+
+<section>
+<h2>$extra_title</h2>
+<ul class="extra">
+$extra
+</ul>
+</section>
+
+<section id="install">
+<h2>$install_title</h2>
+<p>$install_text</p>
+<ol class="steps">
+$install
+</ol>
+<p class="patch">$update</p>
+</section>
+
+<section>
+<h2>$faq_title</h2>
+$faq
+</section>
+
+<section class="end">
+<canvas id="herd" aria-hidden="true"></canvas>
+<h2>$end_title</h2>
+$button
+<p class="counting"><button id="count" type="button">$count</button> <span id="counted" role="status"></span></p>
+</section>
+</main>
+<footer>
+<p>$made <a href="privacy.html">$privacy_link</a></p>
+<p>$credits</p>
+</footer>
+<script type="application/json" id="data">$data</script>
+<script src="${base}lana.js"></script>
+<script src="${base}maglia.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Solo i testi letti da Android fuori dall'app; gli altri stanno nel codice, con t(italiano, inglese). -->
+    <string name="app_name" translatable="false">Temperature Blanket</string>
+    <string name="widget_description">The next colour to work</string>
+</resources>

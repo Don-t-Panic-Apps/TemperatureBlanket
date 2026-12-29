@@ -1,0 +1,32 @@
+A year of weather, one row at a time.
+
+Every day the sky picks a colour and you work it, knitting or crocheting. By the end of the year you have a blanket that remembers the snowfalls, the days at the beach and that May that went on forever.
+
+HOW IT WORKS
+• Choose a place and a period: your town, your grandparents' village, a baby's first year. Past years work too.
+• When the day is over, the app checks what the weather did and tells you the colour.
+• Work the row, tick it off, and the blanket grows on screen too.
+
+HOW MUCH YARN
+The app estimates the balls for each colour by looking at past years in the same place, and keeps track of what you already have at home. It compares your colours with 91 real yarns and opens the pages where you can look for them.
+
+MORE THAN BLANKETS
+• Blankets, scarves, hats, or a pattern of your own
+• Stripes, zigzags, squares, or the lowest and highest of each day
+• One row a day or one a week
+• How many stitches to cast on, from your own swatch if you like
+
+AND THEN
+• Colours already matched, or picked by you one by one
+• A screen for when your hands are full: colour, stitches, row and one big button
+• Notes and photos for special days
+• A pattern to print and a picture to send to friends
+• The next colour always in sight on your home screen
+• A gentle reminder, only when there's something to work
+• A safety copy, so you never lose a row
+
+Free, with no ads and no sign-up. Your projects stay on your phone.
+
+Colours on screen are approximate: check the maker's shade card before you buy. Yarn names and brands belong to their makers, who have no connection with this app.
+
+Weather data by Open-Meteo.com (CC BY 4.0), with ERA5 data from Copernicus Climate Change Service / ECMWF. Yarn shades from temperature-blanket.com (CC BY 4.0).
