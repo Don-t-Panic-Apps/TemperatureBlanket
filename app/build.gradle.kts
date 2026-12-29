@@ -62,6 +62,11 @@ android {
         compose = true
     }
 
+    bundle {
+        // La lingua si cambia nell'app: devono esserci sempre tutte.
+        language { enableSplit = false }
+    }
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {

@@ -29,11 +29,11 @@ App Android nativa per chi lavora a maglia o all'uncinetto una coperta delle tem
 
 ## Uso
 
-1. Tocca **Nuova coperta** e rispondi a tre domande: quale posto, quale periodo, quali colori. L'app chiede il permesso di notifica; se lo neghi, i colori nuovi vengono segnalati al suo interno.
-2. In **Coperta** la pecorella indossa il colore della prossima riga. Quando l'hai lavorata tocca **Riga fatta!**. Sotto c'è la coperta sui ferri; **Immagina come sarà** la completa con i colori dell'anno scorso.
+1. Tocca **Nuovo lavoro** e rispondi a quattro domande: quale posto, quale periodo, quale modello, quali colori. L'app chiede il permesso di notifica; se lo neghi, i colori nuovi vengono segnalati al suo interno.
+2. In **Lavoro** la pecorella indossa il colore della prossima riga. Quando l'hai lavorata tocca **Riga fatta!**. Sotto c'è la coperta sui ferri; **Immagina come sarà** la completa con i colori dell'anno scorso.
 3. In **Diario** ogni giorno è un pompon. Toccandolo trovi il colore, i gradi e la possibilità di segnare fatto tutto fino a lì.
-4. In **Cestino** trovi quanti gomitoli servono, le misure proposte e la lana in commercio più simile.
-5. Dal menu puoi cambiare i colori, mettere in pausa, eliminare la coperta. La pausa conserva tutto.
+4. In **Cestino** trovi quanti gomitoli servono, la lana in commercio più simile con i negozi, i modelli e le misure.
+5. Dal menu puoi cambiare i colori, mettere in pausa, eliminare il lavoro. La pausa conserva tutto.
 
 I giorni passati si caricano a lotti. Con i colori scelti **Rispetto al solito** serve prima lo storico: con vent'anni ci vogliono uno o due minuti.
 
@@ -66,6 +66,12 @@ Lo script crea la chiave in `~/temperature-blanket.jks` e la salva nei segreti d
 Senza chiave, la release con R8 si compila su `main`, a mano, o quando il messaggio di commit contiene `[release]`.
 
 La CI (`.github/workflows/ci.yml`) esegue test, lint e build a ogni push e pubblica fra gli artefatti l'APK di debug e le schermate prodotte dai test.
+
+## Sito
+
+`sito/` contiene il sito dell'app, in italiano e inglese. La CI lo genera a ogni build con le schermate prodotte dai test e lo conserva nell'artefatto `sito`; da `main` lo pubblica su GitHub Pages, insieme all'app firmata da scaricare. Senza la chiave di firma il pulsante dice che il download arriva a breve.
+
+Per attivarlo: **Settings > Pages > Source: GitHub Actions**. Con un repository privato serve un piano GitHub a pagamento; il sito resta comunque visibile a tutti.
 
 ## Architettura
 

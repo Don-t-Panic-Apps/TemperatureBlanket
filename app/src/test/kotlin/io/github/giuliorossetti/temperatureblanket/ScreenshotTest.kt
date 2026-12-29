@@ -200,6 +200,8 @@ class ScreenshotTest {
         }
         compose.onNodeWithContentDescription("Indietro").performClick()
         waitForText("Tinte e negozi")
+        // Prima in verticale: la scheda sta in una fila che scorre di lato.
+        compose.onNodeWithText("Scelgo io le misure").performScrollTo()
         compose.onNodeWithText("Letto singolo").performScrollTo().performClick()
         compose.waitUntil(10_000) {
             runBlocking { container.repository.observe(id).first()!!.blanket.widthCm == 150 }
@@ -424,7 +426,9 @@ class ScreenshotTest {
         compose.onNodeWithText("Basket").performClick()
         waitForText("Share the shopping list")
         shoot("32-en-basket")
+        compose.onNodeWithText("Which design do you like?").performScrollTo()
         compose.onNodeWithText("Hat").performScrollTo().performClick()
+        compose.waitUntil(10_000) { runBlocking { container.repository.observe(id).first()!!.blanket.model } == Model.HAT }
         waitForText("Yarn, stitch and swatch")
         compose.onNodeWithText("Yarn, stitch and swatch").performScrollTo().performClick()
         shoot("33-en-basket-open")

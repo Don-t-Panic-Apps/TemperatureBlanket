@@ -54,6 +54,21 @@ jobs:
         # Lenta: senza chiave basta sulle versioni destinate a main e sulle richieste manuali.
         if: steps.key.outputs.found != 'true' && (github.ref == 'refs/heads/main' || github.event_name != 'push' || contains(github.event.head_commit.message, '[release]'))
         run: ./gradlew :app:assembleRelease
+      - name: Prepara il sito
+        # Schermate dall'app vera; il pulsante per scaricare compare solo con l'app firmata.
+        run: |
+          app=app/build/outputs/apk/release/app-release.apk
+          python3 sito/genera.py --schermate app/build/screenshots/sito $([ -f "$app" ] && echo "--app $app")
+      - name: Conserva il sito per guardarlo
+        uses: actions/upload-artifact@v5
+        with:
+          name: sito
+          path: _site
+      - name: Consegna il sito a GitHub Pages
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
       - name: Mostra gli avvisi di lint
         if: always()
         run: find app/build -name 'lint-results*.txt' -exec cat {} +
@@ -71,3 +86,18 @@ jobs:
             app/build/screenshots
             app/build/reports
             core/build/reports
+
+  sito:
+    # Richiede Settings > Pages > Source: GitHub Actions.
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
