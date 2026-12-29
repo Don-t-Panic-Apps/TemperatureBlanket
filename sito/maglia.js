@@ -180,23 +180,37 @@ const roll = scene($("roll"), s => {
   g.save(); g.translate(end, base - r); g.rotate(end / r); ball(g, 0, 0, r, COLOURS[band(4 + 26 * p)], false); g.restore()
 })
 
-/* Il telefono resta fermo e cambia schermata mentre si scorre il racconto. */
-const story = $("story"), chapters = [...story.querySelectorAll("li")], screens = $("screens")
-chapters.forEach((li, i) => {
-  const image = li.querySelector("img"); image.loading = i < 2 ? "eager" : "lazy"; image.className = "screen"; screens.append(image)
-})
-document.documentElement.classList.add("alive")
+/* Il telefono e i titoli restano fermi insieme: scorrendo, o toccando un titolo, si apre la schermata giusta. */
+const story = $("story"), pin = $("pin"), chapters = [...story.querySelectorAll("li")], screens = $("screens")
 let chapter = -1
-function turn() {
-  const mark = innerHeight * (innerWidth < 832 ? .8 : .55)
-  let now = 0
-  chapters.forEach((li, i) => { if (li.getBoundingClientRect().top < mark) now = i })
+function show(now) {
   if (now === chapter) return
   chapter = now
-  chapters.forEach((li, i) => li.classList.toggle("now", i === now));
+  chapters.forEach((li, i) => { li.classList.toggle("now", i === now); li.classList.toggle("done", i < now) });
+  [...$("dots").children].forEach((dot, i) => dot.setAttribute("aria-current", i === now));
   [...screens.children].forEach((image, i) => { image.className = "screen " + (i === now ? "now" : i < now ? "past" : "next"); if (Math.abs(i - now) < 2) image.loading = "eager" })
-  $("phone").style.setProperty("--tilt", calm.matches ? "0deg" : now % 2 ? "2.5deg" : "-2.5deg")
+  $("phone").style.setProperty("--tilt", calm.matches ? "0deg" : now % 2 ? "2deg" : "-2deg")
 }
+const pinned = () => getComputedStyle(pin).position === "sticky"
+function turn() {
+  if (!pinned()) { if (chapter < 0) show(0); return }
+  const box = story.getBoundingClientRect(), room = box.height - pin.offsetHeight
+  show(Math.min(chapters.length - 1, Math.floor(clamp(-box.top / room) * chapters.length)))
+}
+function open(i) {
+  if (!pinned()) return show(i)
+  const box = story.getBoundingClientRect(), room = box.height - pin.offsetHeight
+  scrollTo({ top: scrollY + box.top + room * (i + .5) / chapters.length, behavior: calm.matches ? "auto" : "smooth" })
+}
+chapters.forEach((li, i) => {
+  const image = li.querySelector("img"), title = li.querySelector("h3")
+  image.loading = i < 2 ? "eager" : "lazy"; image.className = "screen"; screens.append(image)
+  const button = document.createElement("button"), dot = document.createElement("button")
+  button.type = dot.type = "button"; button.textContent = dot.ariaLabel = title.textContent
+  title.replaceChildren(button); $("dots").append(dot)
+  for (const b of [button, dot]) b.addEventListener("click", () => open(i))
+})
+document.documentElement.classList.add("alive")
 
 /* Il laboratorio: colori, disegno e modello, lavorati riga per riga. */
 const choice = { model: "blanket", pattern: "rows" }
@@ -308,7 +322,7 @@ $("count").addEventListener("click", () => {
   $("counted").textContent = (herd.count === 1 ? data.sheep1 : data.sheep).replace("{n}", herd.count) + (herd.count === 10 ? " " + data.asleep : "")
 })
 
-function paintBalls() { document.querySelectorAll(".extra li").forEach((li, i) => li.style.setProperty("--yarn", COLOURS[i % 9])) }
+function paintBalls() { document.querySelectorAll(".extra li").forEach((li, i) => li.style.setProperty("--yarn", COLOURS[i % 9])); [...chapters, ...$("dots").children].forEach((x, i) => x.style.setProperty("--yarn", COLOURS[[0, 2, 4, 5, 7, 8][i % 6]])) }
 for (const link of document.querySelectorAll("[data-lingua]")) link.addEventListener("click", () => { try { sessionStorage.lingua = link.dataset.lingua } catch (e) {} })
 let waiting = false
 addEventListener("scroll", () => { if (!waiting) { waiting = true; requestAnimationFrame(() => { waiting = false; work(); turn(); if (roll.visible) roll.ask() }) } }, { passive: true })
