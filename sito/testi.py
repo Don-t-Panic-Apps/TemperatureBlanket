@@ -2,8 +2,8 @@
 
 # Titolo e capoversi. Google Play chiede questa pagina: va aggiornata insieme all'app.
 PRIVACY_IT = [
-    ("", ["Aggiornata il 29 dicembre 2026. Vale per l'app Android Temperature Blanket, di Don't Panic Apps, l'organizzazione curata da Giulio Rossetti, e per questo sito."]),
-    ("Che cosa resta sul telefono", ["Lavori, colori, righe fatte, lana, note, foto e impostazioni restano nello spazio privato dell'app. Non c'è un account, non c'è pubblicità e non ci sono strumenti che contano che cosa fai. Io non ricevo nulla di tutto questo."]),
+    ("", ["Aggiornata il 29 dicembre 2026. Vale per l'app Android Temperature Blanket, di Don't Panic Apps, e per questo sito."]),
+    ("Che cosa resta sul telefono", ["Lavori, colori, righe fatte, lana, note, foto e impostazioni restano nello spazio privato dell'app. Non c'è un account, non c'è pubblicità e non ci sono strumenti che contano che cosa fai. Noi non riceviamo nulla di tutto questo."]),
     ("Che cosa parte, e verso chi", [
         "Per avere le temperature l'app chiama Open-Meteo, un servizio meteo svizzero. Riceve le coordinate del posto che hai scelto e le date da colorare. Se cerchi una città riceve anche il testo che scrivi. Le richieste viaggiano cifrate.",
         "Come ogni servizio in rete, Open-Meteo vede l'indirizzo internet da cui arriva la richiesta. Come lo tratta è spiegato nelle <a href=\"https://open-meteo.com/en/terms\">sue condizioni</a>.",
@@ -11,17 +11,17 @@ PRIVACY_IT = [
     ("La posizione", ["L'app la chiede solo se tocchi «Sono qui adesso», la legge una volta e mai mentre non la usi. Prima di usarla la arrotonda a un riquadro di alcuni chilometri quadrati: la posizione precisa non lascia il telefono. Puoi farne a meno e cercare una città."]),
     ("I negozi", ["Le pagine dei filati si aprono nel tuo browser, solo quando le tocchi. Da lì valgono le regole di quei siti."]),
     ("Le copie", [
-        "Se nel telefono è attivo il backup di Google, una copia dei lavori, senza foto, viene salvata nel tuo account Google. Non ho modo di vederla.",
+        "Se nel telefono è attivo il backup di Google, una copia dei lavori, senza foto, viene salvata nel tuo account Google. Non abbiamo modo di vederla.",
         "La copia di sicurezza che salvi dalle impostazioni contiene anche note e foto: va dove decidi tu.",
     ]),
     ("Cancellare tutto", ["Elimina i lavori dall'app, oppure togli l'app dal telefono. Il backup di Google si cancella dalle impostazioni del telefono."]),
     ("Bambini", ["L'app non è pensata per i bambini e non raccoglie dati su di loro."]),
     ("Questo sito", ["Non usa cookie e non misura le visite. È ospitato da GitHub, che può registrare l'indirizzo internet di chi lo apre, come spiega nella <a href=\"https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement\">sua informativa</a>."]),
-    ("Domande", ["Scrivimi all'indirizzo indicato nella pagina dell'app sul Play Store. Se qualcosa cambia, aggiorno questa pagina e la sua data."]),
+    ("Domande", ["Scrivici all'indirizzo indicato nella pagina dell'app sul Play Store. Se qualcosa cambia, aggiorniamo questa pagina e la sua data."]),
 ]
 PRIVACY_EN = [
-    ("", ["Updated on 29 December 2026. It covers the Android app Temperature Blanket, by Don't Panic Apps, an organisation run by Giulio Rossetti, and this website."]),
-    ("What stays on your phone", ["Projects, colours, finished rows, yarn, notes, photos and settings stay in the app's private storage. There's no account, no advertising, and nothing that tracks what you do. I don't receive any of it."]),
+    ("", ["Updated on 29 December 2026. It covers the Android app Temperature Blanket, by Don't Panic Apps, and this website."]),
+    ("What stays on your phone", ["Projects, colours, finished rows, yarn, notes, photos and settings stay in the app's private storage. There's no account, no advertising, and nothing that tracks what you do. We don't receive any of it."]),
     ("What is sent, and to whom", [
         "To get the temperatures, the app calls Open-Meteo, a Swiss weather service. It receives the coordinates of the place you chose and the dates to colour. If you search for a town, it also receives what you type. Requests are encrypted on their way.",
         "Like any online service, Open-Meteo sees the internet address each request comes from. <a href=\"https://open-meteo.com/en/terms\">Its terms</a> explain how it handles that.",
@@ -29,13 +29,13 @@ PRIVACY_EN = [
     ("Your location", ["The app asks for it only if you tap “I'm here now”, reads it once, and never while you're not using the app. Before using it, the app rounds it to an area of several square kilometres: your precise location never leaves the phone. You can skip it and search for a town."]),
     ("The shops", ["Yarn pages open in your browser, only when you tap them. From there, those sites' own rules apply."]),
     ("Copies", [
-        "If Google backup is on, a copy of your projects, without photos, is saved to your own Google account. I have no way of seeing it.",
+        "If Google backup is on, a copy of your projects, without photos, is saved to your own Google account. We have no way of seeing it.",
         "The safety copy you save from the settings also contains notes and photos: it goes where you decide.",
     ]),
     ("Erasing everything", ["Delete your projects in the app, or remove the app from your phone. You can delete the Google backup in your phone's settings."]),
     ("Children", ["The app isn't aimed at children and doesn't collect data about them."]),
     ("This website", ["It uses no cookies and doesn't measure visits. It is hosted by GitHub, which may log the internet address of whoever opens it, as <a href=\"https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement\">its privacy statement</a> explains."]),
-    ("Questions", ["Write to me at the address shown on the app's page in the Play Store. If anything changes, I'll update this page and its date."]),
+    ("Questions", ["Write to us at the address shown on the app's page in the Play Store. If anything changes, we'll update this page and its date."]),
 ]
 
 IT = dict(
