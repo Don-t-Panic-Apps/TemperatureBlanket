@@ -39,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -64,7 +65,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.Density
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -505,15 +506,12 @@ private fun DayCell(
                 .semantics(mergeDescendants = true) { contentDescription = description },
         ) { ink ->
             Text(
-                date.dayOfMonth.toString(), color = ink, style = MaterialTheme.typography.labelLarge.copy(lineHeight = 1.05.em),
+                date.dayOfMonth.toString(), color = ink, style = MaterialTheme.typography.labelLarge,
                 textDecoration = if (isToday) TextDecoration.Underline else null,
             )
             // I gradi, o un segno, dicono la stessa cosa del colore a chi non lo distingue.
             val note = if (color != null && day.value != null) "${Math.round(day.value)}°".replace('-', '−') else state.symbol
-            // Con caratteri enormi nel pompon sta solo il giorno: i gradi restano nella descrizione e nel dettaglio.
-            if (note.isNotEmpty() && LocalDensity.current.fontScale <= 1.5f) {
-                Text(note, color = ink, style = MaterialTheme.typography.labelSmall.copy(lineHeight = 1.05.em))
-            }
+            if (note.isNotEmpty()) Text(note, color = ink, style = MaterialTheme.typography.labelSmall)
         }
         if (day?.marked == true) Heart(Modifier.align(Alignment.TopEnd))
     }
@@ -551,7 +549,13 @@ private fun Pompon(state: DayState, color: Int?, modifier: Modifier, content: @C
                 )
             },
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
-    ) { content(ink) }
+    ) {
+        // Il pompon non cresce con i caratteri: oltre questa misura il testo uscirebbe. Il dettaglio li segue per intero.
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.15f))) {
+            content(ink)
+        }
+    }
 }
 
 /** Per la scala stagionale i gradi dipendono dal giorno: si mostrano quelli di [reference]. */
