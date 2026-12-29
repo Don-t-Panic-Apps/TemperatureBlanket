@@ -72,6 +72,8 @@ android {
     lint {
         // Versioni nuove uscite dopo una build non devono far fallire la CI.
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
+        // Exif di sistema basta da API 24; gli attributi recenti del widget sono ignorati dalle versioni vecchie.
+        disable += setOf("ExifInterface", "UnusedAttribute")
     }
 }
 

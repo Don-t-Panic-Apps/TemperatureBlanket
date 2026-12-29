@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.giuliorossetti.temperatureblanket.api.WeatherException
 import io.github.giuliorossetti.temperatureblanket.core.AcquisitionStatus
 import io.github.giuliorossetti.temperatureblanket.core.Aggregate
+import io.github.giuliorossetti.temperatureblanket.core.BlanketSpec
 import io.github.giuliorossetti.temperatureblanket.core.DateRange
 import io.github.giuliorossetti.temperatureblanket.core.LocalDays
 import io.github.giuliorossetti.temperatureblanket.core.Palette
@@ -354,6 +355,7 @@ class SyncEngineTest {
     fun `scorta e righe raggruppate`() = runBlocking {
         val id = create("2026-12-01", "2026-12-20")
         engine.sync(id)
+        repository.setBlanket(id, BlanketSpec(120, 1))
         assertEquals(listOf(20), view(id).todo.map { it.dates.size })
         val color = view(id).rows.first().color!!
         repository.setStash(id, color, 1)

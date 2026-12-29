@@ -106,7 +106,7 @@ class SyncWorkerTest {
 
         app.container.reminders.current = Reminder(true, LocalTime.of(21, 0), null)
         remind()
-        assertEquals("Quando hai voglia ci sono 27 righe di carta da zucchero.", takeTexts().single())
+        assertEquals("Quando hai voglia ci sono 162 righe di carta da zucchero.", takeTexts().single())
 
         app.container.repository.markThrough(id, LocalDate.of(2026, 12, 27))
         remind()

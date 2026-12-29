@@ -1,6 +1,5 @@
 package io.github.giuliorossetti.temperatureblanket.data
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -35,7 +34,6 @@ class PhotoStore(private val context: Context) {
         }
     }
 
-    @SuppressLint("ExifInterface") // Quella di sistema legge gli stream da API 24, più che sufficiente qui.
     private fun read(uri: Uri): Bitmap? {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

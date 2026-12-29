@@ -2,6 +2,7 @@ package io.github.giuliorossetti.temperatureblanket
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -33,6 +34,7 @@ import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
 import io.github.giuliorossetti.temperatureblanket.ui.BlanketApp
 import io.github.giuliorossetti.temperatureblanket.ui.BlanketTheme
 import io.github.giuliorossetti.temperatureblanket.ui.DayDetailContent
+import io.github.giuliorossetti.temperatureblanket.ui.Exporter
 import io.github.giuliorossetti.temperatureblanket.ui.Texts
 import io.github.giuliorossetti.temperatureblanket.ui.shoppingList
 import io.github.giuliorossetti.temperatureblanket.widget.BlanketWidget
@@ -45,7 +47,6 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -85,9 +86,6 @@ class ScreenshotTest {
         val hole = LocalDays.expectedTimestamps(LocalDate.of(2026, 12, 25), ZoneId.of("Europe/Rome"))[3]
         api.missingForecast = { it == hole }
     }
-
-    @After
-    fun tearDown() = db.close()
 
     private fun seed(definition: ScaleDefinition): Long = runBlocking {
         val id = container.repository.create(
@@ -296,6 +294,8 @@ class ScreenshotTest {
         for (pattern in Pattern.entries.reversed()) {
             compose.onNodeWithText("Cestino").performClick()
             waitForText("Che disegno ti piace?")
+            // Prima in verticale: lo scorrimento successivo muove solo la fila dei disegni.
+            compose.onNodeWithText("Quanto la vuoi grande?").performScrollTo()
             compose.onNodeWithText(pattern.label).performScrollTo().performClick()
             compose.waitUntil(10_000) { runBlocking { container.repository.observe(id).first()!!.blanket.pattern } == pattern }
             compose.onNodeWithText("Coperta").performClick()
@@ -364,9 +364,25 @@ class ScreenshotTest {
                 assertTrue((0 until 1080 step 20).map { bitmap.getPixel(it, 700) }.toSet().size > 2)
             }
             val view = container.repository.observe(id).first()!!
-            val pdf = container.exporter.pattern(view, container.repository.observeYarn(id).first())
-            pdf.copyTo(File("build/screenshots/19-schema.pdf"), overwrite = true)
-            assertTrue(pdf.length() > 0)
+            // Robolectric non crea PDF: si controlla l'impaginazione su immagini della stessa misura.
+            val pages = mutableListOf<Bitmap>()
+            var open = 0
+            container.exporter.layout(
+                view, container.repository.observeYarn(id).first(),
+                { number ->
+                    assertEquals(pages.size + 1, number)
+                    open++
+                    val page = Bitmap.createBitmap(Exporter.A4_WIDTH, Exporter.A4_HEIGHT, Bitmap.Config.ARGB_8888)
+                    pages += page
+                    Canvas(page).apply { drawColor(android.graphics.Color.WHITE) }
+                },
+                { open-- },
+            )
+            assertEquals(0, open)
+            assertTrue("${pages.size} pagine", pages.size in 2..20)
+            pages.take(2).forEachIndexed { i, page ->
+                File("build/screenshots/19-schema-${i + 1}.png").outputStream().use { page.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }
 
             val widget = BlanketWidget.render(app, container.repository).apply(app, FrameLayout(app))
             assertEquals("Giovedì 1 gennaio 2026", Texts.longDate(view.nextRow!!.date))
