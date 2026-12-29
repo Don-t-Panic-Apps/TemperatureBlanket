@@ -3,7 +3,10 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Solo posizione approssimativa, chiesta quando l'utente sceglie "Usa la mia posizione". -->
+    <!-- Chiesta solo quando l'utente tocca "Sono qui adesso". Prima di Android 12 il GPS vuole quella precisa. -->
+    <uses-permission
+        android:name="android.permission.ACCESS_FINE_LOCATION"
+        android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 

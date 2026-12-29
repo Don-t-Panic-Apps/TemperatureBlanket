@@ -2,7 +2,11 @@ package io.github.giuliorossetti.temperatureblanket.ui
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
@@ -46,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -61,6 +66,7 @@ import io.github.giuliorossetti.temperatureblanket.core.DateRange
 import io.github.giuliorossetti.temperatureblanket.core.Model
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
 import io.github.giuliorossetti.temperatureblanket.core.t
+import io.github.giuliorossetti.temperatureblanket.location.DeviceLocation
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
@@ -94,6 +100,12 @@ class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
     var message by mutableStateOf<String?>(null)
         private set
 
+    /** Impostazioni del telefono da aprire per rimediare a [message]. */
+    var remedy by mutableStateOf<String?>(null)
+        private set
+    var locating by mutableStateOf(false)
+        private set
+
     /** 0 luogo, 1 periodo, 2 modello, 3 colori. */
     var step by mutableIntStateOf(0)
     var name by mutableStateOf("")
@@ -108,6 +120,7 @@ class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
     private fun run(block: suspend () -> Unit) {
         job?.cancel()
         message = null
+        remedy = null
         job = viewModelScope.launch {
             busy = true
             try {
@@ -138,6 +151,7 @@ class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
         name = selected.name
         manual = false
         message = null
+        remedy = null
     }
 
     fun clearPlace() {
@@ -164,19 +178,36 @@ class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
 
     @SuppressLint("MissingPermission") // Chiamata solo dopo la concessione.
     fun useDevice() = run {
-        val location = container.deviceLocation.current()
+        if (!container.deviceLocation.isEnabled()) {
+            message = t("La posizione del telefono è spenta. Accendila e riprova.", "Your phone's location is off. Turn it on and try again.")
+            remedy = Settings.ACTION_LOCATION_SOURCE_SETTINGS
+            return@run
+        }
+        locating = true
+        val location = try {
+            container.deviceLocation.current()
+        } finally {
+            locating = false
+        }
         if (location == null) {
-            message = t("Posizione non disponibile. Controlla che la localizzazione sia attiva, o inserisci le coordinate.", "I can't find your location. Check that location is on, or type the coordinates.")
+            message = t("Non riesco a capire dove sei. Prova vicino a una finestra, oppure cerca la tua città.", "I can't work out where you are. Try near a window, or search for your town.")
         } else {
             val lat = round(location.latitude)
             val lon = round(location.longitude)
-            choose(Place(t("La mia posizione", "My place"), null, null, lat, lon, container.api.zoneOf(lat, lon)))
+            choose(Place(t("La mia posizione", "My place"), null, null, lat, lon, zoneHere(lat, lon)))
         }
     }
 
+    /** Chi è già sul posto ha il telefono sull'ora giusta: senza rete si usa quella. */
+    private suspend fun zoneHere(latitude: Double, longitude: Double): String = try {
+        container.api.zoneOf(latitude, longitude)
+    } catch (e: WeatherException) {
+        TimeZone.getDefault().id.takeIf { '/' in it } ?: throw e
+    }
+
     fun permissionDenied() {
-        manual = true
-        message = t("Senza permesso puoi cercare una città o inserire le coordinate.", "Without permission you can still search for a town or type the coordinates.")
+        message = t("Non ho il permesso di vedere dove sei. Puoi darmelo dalle impostazioni, oppure cercare la tua città.", "I don't have permission to see where you are. You can grant it in settings, or search for your town.")
+        remedy = Settings.ACTION_APPLICATION_DETAILS_SETTINGS
     }
 
     /** Quattro decimali: circa dieci metri, ben oltre la risoluzione dei dati. */
@@ -262,7 +293,7 @@ fun NewCalendarScreen(container: AppContainer, key: String, onBack: () -> Unit, 
                 }
             }
             when (model.step) {
-                0 -> PlaceStep(model) { locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
+                0 -> PlaceStep(model) { locationPermission.launch(DeviceLocation.permission) }
                 1 -> PeriodStep(model)
                 2 -> ModelStep(model)
                 else -> {
@@ -295,8 +326,21 @@ private fun PlaceStep(model: NewCalendarViewModel, onUseDevice: () -> Unit) {
         SoftButton(t("Cerca", "Search"), onClick = model::search)
         SoftButton(t("Sono qui adesso", "I'm here now"), onClick = onUseDevice)
     }
+    if (model.locating) Text(t("Cerco dove sei, può volerci mezzo minuto.", "Finding where you are, it may take half a minute."))
     if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape))
     model.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    model.remedy?.let { action ->
+        val context = LocalContext.current
+        SoftButton(t("Apri le impostazioni", "Open settings")) {
+            val intent = Intent(action)
+            if (action == Settings.ACTION_APPLICATION_DETAILS_SETTINGS) intent.data = Uri.fromParts("package", context.packageName, null)
+            try {
+                context.startActivity(intent)
+            } catch (_: ActivityNotFoundException) {
+                // Qualche telefono non ha questa pagina: resta la ricerca della città.
+            }
+        }
+    }
     model.results.forEach { result ->
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow)
