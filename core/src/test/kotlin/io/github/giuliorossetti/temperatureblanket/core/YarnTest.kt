@@ -37,7 +37,7 @@ class YarnTest {
     @Test
     fun `una coperta gia tutta nota non usa lo storico`() {
         // 20 giorni a coppie: 10 righe e 5 cambi per colore, quindi 50 + 1,5 m e due gomitoli col margine.
-        val known = period(20).dates().toList().associateWith { ((it.dayOfMonth - 1) / 2) % 2 }
+        val known = period(20).dates().toList().associateWith { listOf(((it.dayOfMonth - 1) / 2) % 2) }
         val result = YarnEstimator.estimate(period(20), known, 3, listOf(2020, 2021), spec) { _, _ -> error("non serve") }
         assertEquals(listOf(10, 10, 0), result.bands.map { it.knownDays })
         assertEquals(51.5, result.bands[0].expectedMetres, 1e-9)
@@ -49,10 +49,10 @@ class YarnTest {
 
     @Test
     fun `i giorni futuri si stimano dagli anni passati`() {
-        val known = period(10).dates().associateWith { 0 }
+        val known = period(10).dates().associateWith { listOf(0) }
         // Dieci anni: in uno solo compare la fascia 2, negli altri i dieci giorni restanti sono di fascia 1.
         val years = (2011..2020).toList()
-        val result = YarnEstimator.estimate(period(20), known, 3, years, spec) { year, _ -> if (year == 2015) 2 else 1 }
+        val result = YarnEstimator.estimate(period(20), known, 3, years, spec) { year, _ -> listOf(if (year == 2015) 2 else 1) }
         assertEquals(10.0, result.bands[0].expectedDays, 1e-9)
         assertEquals(9.0, result.bands[1].expectedDays, 1e-9)
         assertEquals(1.0, result.bands[2].expectedDays, 1e-9)
@@ -66,7 +66,7 @@ class YarnTest {
 
     @Test
     fun `senza storico restano solo i giorni noti e lo si dichiara`() {
-        val known = period(10).dates().associateWith { 0 }
+        val known = period(10).dates().associateWith { listOf(0) }
         val result = YarnEstimator.estimate(period(30), known, 2, emptyList(), spec) { _, _ -> null }
         assertEquals(20, result.missingDays)
         assertEquals(10.0, result.bands[0].expectedDays, 1e-9)
@@ -77,7 +77,7 @@ class YarnTest {
         val asked = mutableSetOf<Pair<Int, Int>>()
         YarnEstimator.estimate(DateRange(LocalDate.of(2026, 12, 30), LocalDate.of(2027, 1, 2)), emptyMap(), 1, listOf(2019, 2020), spec) { year, date ->
             asked += year to date.year
-            0
+            listOf(0)
         }
         assertEquals(setOf(2019 to 2026, 2020 to 2027, 2020 to 2026, 2019 to 2027), asked)
         assertEquals(LocalDate.of(2021, 2, 28), YarnEstimator.sameDay(LocalDate.of(2024, 2, 29), 2021))
@@ -91,5 +91,51 @@ class YarnTest {
         assertNotNull(spec.copy(widthCm = 0).problem())
         assertNotNull(spec.copy(sampleRowMetres = -1.0).problem())
         assertNotNull(spec.copy(ballMetres = 0).problem())
+    }
+
+    @Test
+    fun `i quadrati riempiono la superficie con lo stesso filo delle righe`() {
+        for (size in BlanketSizes.propose(365, YarnWeight.ARAN, Technique.STOCKINETTE, Pattern.SQUARES)) {
+            val spec = BlanketSpec(size.widthCm, 1, pattern = Pattern.SQUARES, squareCm = size.squareCm)
+            assertNull(spec.problem())
+            assertEquals(size.lengthCm.toDouble(), spec.lengthCm(365), 1e-9)
+            assertTrue(spec.columns * ((365 + spec.columns - 1) / spec.columns) >= 365)
+        }
+        // Un metro quadro: 100 quadrati da 10 cm oppure 240 righe larghe un metro.
+        val squares = BlanketSpec(100, 1, pattern = Pattern.SQUARES, squareCm = 10)
+        assertEquals(100.0, squares.lengthCm(100), 1e-9)
+        assertEquals(240 * BlanketSpec(100, 1).metresPerDay, 100 * squares.metresPerDay, 1e-6)
+        for (days in listOf(1L, 5, 40)) assertTrue(BlanketSizes.propose(days, YarnWeight.DK, Technique.GARTER, Pattern.SQUARES).isNotEmpty())
+    }
+
+    @Test
+    fun `minima e massima usano due colori al giorno`() {
+        val two = spec.copy(pattern = Pattern.MIN_MAX)
+        assertEquals(10.0, two.metresPerDay, 1e-9)
+        assertEquals(2 * spec.dayHeightCm, two.dayHeightCm, 1e-9)
+        val known = period(10).dates().associateWith { listOf(0, 2) }
+        val result = YarnEstimator.estimate(period(10), known, 3, emptyList(), two) { _, _ -> null }
+        assertEquals(listOf(10, 0, 10), result.bands.map { it.knownDays })
+        assertEquals(10 * 5.0 + 10 * 0.3, result.bands[0].expectedMetres, 1e-9)
+        assertEquals(1.2, spec.copy(sampleRowMetres = null, pattern = Pattern.ZIGZAG).metresPerDay / spec.copy(sampleRowMetres = null).metresPerDay, 1e-9)
+    }
+
+    @Test
+    fun `la scorta dice quanto comprare e quando sta finendo`() {
+        val needed = BandYarn(0, 0, 40.0, 200.0, 5, false)
+        assertEquals(Stash(0, 5, 0, false), Stash.of(0, needed, 0.0, spec))
+        assertEquals(Stash(2, 3, 20, false), Stash.of(2, needed, 0.0, spec))
+        assertEquals(Stash(2, 3, 5, true), Stash.of(2, needed, 75.0, spec))
+        assertEquals("comprati tutti: niente allarme a fine lavoro", false, Stash.of(5, needed, 230.0, spec).low)
+        val done = mapOf(start to listOf(0), start.plusDays(1) to listOf(0), start.plusDays(2) to listOf(1))
+        assertEquals(listOf(10.3, 5.3), YarnEstimator.worked(done, 2, spec).map { Math.round(it * 10) / 10.0 })
+    }
+
+    @Test
+    fun `raggruppa le righe uguali di seguito`() {
+        val todo = listOf(1, 1, 1, 0, 1).mapIndexed { i, band -> start.plusDays(i.toLong()) to listOf(band) }
+        assertEquals(listOf(3, 1, 1), WorkRun.group(todo).map { it.dates.size })
+        assertEquals(start.plusDays(3), WorkRun.group(todo)[1].dates.single())
+        assertTrue(WorkRun.group(emptyList()).isEmpty())
     }
 }
