@@ -1,27 +1,29 @@
 package io.github.giuliorossetti.temperatureblanket.ui
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -32,10 +34,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,17 +51,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -71,6 +71,7 @@ import io.github.giuliorossetti.temperatureblanket.AppContainer
 import io.github.giuliorossetti.temperatureblanket.R
 import io.github.giuliorossetti.temperatureblanket.core.Aggregate
 import io.github.giuliorossetti.temperatureblanket.core.LineMatch
+import io.github.giuliorossetti.temperatureblanket.core.Palette
 import io.github.giuliorossetti.temperatureblanket.core.ScaleType
 import io.github.giuliorossetti.temperatureblanket.core.ShadeMatch
 import io.github.giuliorossetti.temperatureblanket.core.YarnEstimate
@@ -205,8 +206,8 @@ class CalendarViewModel(private val container: AppContainer, private val id: Lon
 
 private enum class Tab(val label: String, @DrawableRes val icon: Int) {
     BLANKET("Coperta", R.drawable.ic_blanket),
-    CALENDAR("Calendario", R.drawable.ic_calendar),
-    YARN("Gomitoli", R.drawable.ic_yarn),
+    CALENDAR("Diario", R.drawable.ic_calendar),
+    YARN("Cestino", R.drawable.ic_yarn),
 }
 
 @Composable
@@ -232,14 +233,7 @@ fun CalendarScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit
             }
         },
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                Tab.entries.forEach {
-                    NavigationBarItem(
-                        tab == it, onClick = { tab = it },
-                        icon = { Icon(painterResource(it.icon), null) }, label = { Text(it.label) },
-                    )
-                }
-            }
+            TabBar(tab) { tab = it }
         },
     ) { padding ->
         val view = current ?: return@Scaffold
@@ -256,15 +250,15 @@ fun CalendarScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit
                         if (view.unseen.isNotEmpty()) UnseenBanner(view.unseen, model::markSeen)
                         if (view.calendar.candidateScaleId != null) {
                             Panel(color = MaterialTheme.colorScheme.tertiaryContainer) {
-                                Text("C'è una nuova scala da confermare. I colori attuali non sono cambiati.")
-                                OutlinedButton(onEditScale) { Text("Vedi l'anteprima") }
+                                Text("Hai provato dei colori nuovi: vuoi vedere come starebbero?")
+                                SoftButton("Fammi vedere", onClick = onEditScale)
                             }
                         }
                         BlanketTab(view, yarn, model::prepareEstimate, model::setMarked) { selected = it }
                     }
                     Tab.CALENDAR -> {
                         Month(view, now) { selected = it }
-                        Section("Come si legge") { Symbols() }
+                        Tucked("Come si legge") { Symbols() }
                     }
                     Tab.YARN -> model.form?.let {
                         YarnTab(view, it, yarn, progress, model::updateForm, model::prepareEstimate, onShades)
@@ -284,10 +278,33 @@ fun CalendarScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit
             AlertDialog(
                 onDismissRequest = { confirmDelete = false },
                 title = { Text("Eliminare la coperta?") },
-                text = { Text("Colori e righe fatte di “${view.calendar.name}” andranno persi. Per fermare solo gli aggiornamenti, scegli “Interrompi aggiornamenti”.") },
+                text = { Text("Colori e righe fatte di “${view.calendar.name}” andranno persi. Per fermare solo gli aggiornamenti, scegli “Metti in pausa”.") },
                 confirmButton = { TextButton({ model.delete(onBack) }) { Text("Elimina") } },
                 dismissButton = { TextButton({ confirmDelete = false }) { Text("Annulla") } },
             )
+        }
+    }
+}
+
+/** Le tre schede in un nastro morbido, staccato dal bordo. */
+@Composable
+private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit) = Surface(
+    Modifier.navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp).fillMaxWidth(),
+    shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = 3.dp,
+) {
+    Row(Modifier.selectableGroup().padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Tab.entries.forEach { tab ->
+            val chosen = tab == selected
+            val color = if (chosen) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+            Column(
+                Modifier.weight(1f).clip(CircleShape)
+                    .background(if (chosen) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                    .selectable(chosen, role = Role.Tab) { onSelect(tab) }.padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(painterResource(tab.icon), null, tint = color)
+                Text(tab.label, color = color, style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }
@@ -298,14 +315,14 @@ private fun ActivityLine(view: CalendarView, sync: SyncState, progress: SyncProg
     val problem = view.calendar.lastProblem
     when {
         progress != null -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Muted(if (progress.total > 1) "${progress.label}: ${progress.done + 1} di ${progress.total}" else progress.label)
-            LinearProgressIndicator({ progress.done.toFloat() / progress.total }, Modifier.fillMaxWidth())
+            Muted("${progress.label}…")
+            LinearProgressIndicator({ progress.done.toFloat() / progress.total }, Modifier.fillMaxWidth().height(8.dp).clip(CircleShape))
         }
         problem != null -> Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(problem, Modifier.weight(1f), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-            TextButton(onDetails) { Text("Dettagli") }
+            Muted("Non riesco a sentire il meteo. Riprovo da me tra un po'.", Modifier.weight(1f))
+            TextButton(onDetails) { Text("Perché?") }
         }
-        sync == SyncState.WAITING -> Muted("Aggiornamento in coda: parte appena c'è rete.")
+        sync == SyncState.WAITING -> Muted("Guardo il meteo appena torna la rete.")
     }
 }
 
@@ -323,11 +340,9 @@ private fun UpdatesSheet(
         Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Section("Temperatura del giorno") {
-            Choices(Aggregate.entries, view.calendar.aggregate, Texts::aggregate, onAggregate)
-            Muted("Cambiandola la coperta si ricolora, senza riscaricare i dati.")
-        }
+        Section("Come riassumo una giornata") { AggregateChoice(view.calendar.aggregate, onAggregate) }
         StatusPanel(view, sync, progress, notifications)
+        view.scale?.let { Muted(scaleOrigin(it)) }
     }
 }
 
@@ -351,15 +366,15 @@ private fun CalendarMenu(
                 action()
             },
         )
-        entry("Aggiorna ora", onRefresh)
-        entry("Modifica scala", onEditScale)
-        entry("Dati e aggiornamenti", onUpdates)
+        entry("Cambia i colori", onEditScale)
+        entry("Guarda il meteo adesso", onRefresh)
+        entry("Per i curiosi", onUpdates)
         when (monitoring) {
-            Monitoring.ACTIVE -> entry("Interrompi aggiornamenti") { onMonitoring(false) }
-            Monitoring.STOPPED -> entry("Riprendi aggiornamenti") { onMonitoring(true) }
+            Monitoring.ACTIVE -> entry("Metti in pausa") { onMonitoring(false) }
+            Monitoring.STOPPED -> entry("Riprendi") { onMonitoring(true) }
             Monitoring.COMPLETED, null -> Unit
         }
-        entry("Elimina coperta", onDelete)
+        entry("Elimina la coperta", onDelete)
     }
 }
 
@@ -367,7 +382,7 @@ private fun CalendarMenu(
 private fun UnseenBanner(dates: List<LocalDate>, onSeen: () -> Unit) = Panel(color = MaterialTheme.colorScheme.primaryContainer) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            if (dates.size == 1) "È pronto il colore del ${Texts.date(dates.single())}" else "${dates.size} nuovi giorni da lavorare",
+            if (dates.size == 1) "È arrivato un colore nuovo" else "Sono arrivati ${dates.size} colori nuovi",
             Modifier.weight(1f),
         )
         TextButton(onSeen) { Text("Visto") }
@@ -378,9 +393,9 @@ private fun UnseenBanner(dates: List<LocalDate>, onSeen: () -> Unit) = Panel(col
 private fun StatusPanel(view: CalendarView, sync: SyncState, progress: SyncProgress?, notifications: Boolean) = Panel {
     Text(
         when (view.calendar.monitoring) {
-            Monitoring.ACTIVE -> "Aggiornamenti attivi"
-            Monitoring.STOPPED -> "Aggiornamenti interrotti"
-            Monitoring.COMPLETED -> "Tutti i giorni sono definitivi"
+            Monitoring.ACTIVE -> "Seguo il meteo per te"
+            Monitoring.STOPPED -> "In pausa"
+            Monitoring.COMPLETED -> "Tutti i colori sono definitivi"
         },
         style = MaterialTheme.typography.titleMedium,
     )
@@ -396,7 +411,7 @@ private fun StatusPanel(view: CalendarView, sync: SyncState, progress: SyncProgr
     }
     Muted("Località: ${listOfNotNull(view.location.name, view.location.area, view.location.country).joinToString(", ")}. Fuso ${view.location.zoneId}.")
     if (!notifications && view.calendar.monitoring == Monitoring.ACTIVE) {
-        Muted("Notifiche disattivate: i nuovi colori vengono segnalati qui.")
+        Muted("Le notifiche sono spente: i colori nuovi li trovi qui.")
     }
 }
 
@@ -443,12 +458,11 @@ private fun Month(view: CalendarView, now: Instant, onSelect: (LocalDate) -> Uni
 @Composable
 private fun MonthGrid(month: YearMonth, view: CalendarView, today: LocalDate, now: Instant, onSelect: (LocalDate) -> Unit) {
     val offset = month.atDay(1).dayOfWeek.value - 1
-    // Con caratteri grandi le celle si allungano, così numero, fascia e marcatura non si sovrappongono.
-    val cell = Modifier.aspectRatio(1f / LocalDensity.current.fontScale.coerceIn(1f, 2f))
+    val cell = Modifier.aspectRatio(1f)
     // Sempre sei settimane: l'altezza non cambia sfogliando i mesi.
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (week in 0 until 6) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 for (weekday in 0 until 7) {
                     val day = week * 7 + weekday - offset + 1
                     if (day in 1..month.lengthOfMonth()) {
@@ -473,94 +487,92 @@ private fun DayCell(
     onClick: () -> Unit,
 ) {
     val day = view.days[date]
-    val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(10.dp)
     val color = day?.color?.takeIf { state == DayState.PROVISIONAL || state == DayState.CONSOLIDATED }
-    val background = when {
-        color != null -> Color(color)
-        state == DayState.ERROR -> scheme.errorContainer
-        state == DayState.PENDING || state == DayState.INCOMPLETE -> scheme.surfaceContainerHigh
-        else -> Color.Transparent
-    }
-    val foreground = when {
-        color != null -> contentColor(color)
-        state == DayState.ERROR -> scheme.onErrorContainer
-        state == DayState.OUTSIDE -> scheme.outline
-        else -> scheme.onSurfaceVariant
-    }
-    val border = when {
-        isToday -> BorderStroke(2.dp, scheme.onSurface)
-        state == DayState.FUTURE -> BorderStroke(1.dp, scheme.outlineVariant)
-        else -> null
-    }
-    val stripes = scheme.outlineVariant
     val description = buildString {
         append(Texts.longDate(date)).append(". ").append(state.label)
         if (color != null && day.value != null && day.band != null && view.scale != null) {
-            append(". ").append(Texts.temperature(day.value))
-            append(", fascia ").append(day.band + 1).append(", ").append(Texts.band(view.scale.definition, day.band))
+            append(". ").append(Texts.degrees(day.value)).append(", ").append(view.scale.names[day.band])
         }
         if (day?.marked == true) append(". Riga fatta")
     }
-    Box(
-        modifier.clip(shape).background(background)
-            .then(if (color != null) Modifier.knitted(14.dp, 0.55f) else Modifier)
-            .drawBehind {
-                if (state != DayState.INCOMPLETE) return@drawBehind
-                val step = 8.dp.toPx()
-                var x = -size.height
-                while (x < size.width) {
-                    drawLine(stripes, Offset(x, size.height), Offset(x + size.height, 0f), 2.dp.toPx())
-                    x += step
-                }
-            }
-            .then(if (border != null) Modifier.border(border, shape) else Modifier)
-            .then(if (state == DayState.OUTSIDE) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
-            .semantics(mergeDescendants = true) { contentDescription = description }
-            .padding(3.dp),
-    ) {
-        Box(Modifier.fillMaxSize().clearAndSetSemantics { }) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Pompon(
+            state, color,
+            Modifier.fillMaxWidth().aspectRatio(1f)
+                .then(if (state == DayState.OUTSIDE) Modifier else Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onClick))
+                .semantics(mergeDescendants = true) { contentDescription = description },
+        ) { ink ->
             Text(
-                date.dayOfMonth.toString(), Modifier.align(Alignment.TopStart), color = foreground,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
+                date.dayOfMonth.toString(), color = ink, style = MaterialTheme.typography.labelLarge,
+                textDecoration = if (isToday) TextDecoration.Underline else null,
             )
-            val symbol = if (color != null) "${state.symbol}${(day.band ?: 0) + 1}" else state.symbol
-            Text(symbol, Modifier.align(Alignment.BottomEnd), color = foreground, style = MaterialTheme.typography.labelSmall)
-            if (day?.marked == true) {
-                Icon(
-                    painterResource(R.drawable.ic_check), null,
-                    Modifier.align(Alignment.BottomStart).size(16.dp).clip(CircleShape)
-                        .background(foreground).padding(2.dp),
-                    tint = if (color != null) Color(color) else scheme.surface,
-                )
-            }
+            // I gradi, o un segno, dicono la stessa cosa del colore a chi non lo distingue.
+            val note = if (color != null && day.value != null) "${Math.round(day.value)}°".replace('-', '−') else state.symbol
+            if (note.isNotEmpty()) Text(note, color = ink, style = MaterialTheme.typography.labelSmall)
         }
+        if (day?.marked == true) Heart(Modifier.align(Alignment.TopEnd))
     }
 }
 
-/** Per i percentili le soglie in °C dipendono dal giorno: si mostrano quelle di [reference]. */
+/** Un giorno come pompon: pieno se definitivo, imbastito se può cambiare, solo tratteggiato se deve arrivare. */
+@Composable
+private fun Pompon(state: DayState, color: Int?, modifier: Modifier, content: @Composable ColumnScope.(Color) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val background = when {
+        color != null -> Color(color)
+        state == DayState.OUTSIDE || state == DayState.FUTURE -> Color.Transparent
+        else -> scheme.surfaceContainerLow
+    }
+    val ink = when {
+        color != null -> contentColor(color)
+        state == DayState.OUTSIDE -> scheme.outlineVariant
+        else -> scheme.onSurfaceVariant
+    }
+    val seam = when {
+        state == DayState.PROVISIONAL -> ink
+        state == DayState.OUTSIDE || color != null -> Color.Transparent
+        else -> scheme.outline
+    }
+    Column(
+        modifier.clip(CircleShape).background(background)
+            .then(if (color != null) Modifier.knitted(11.dp, 0.5f) else Modifier)
+            .drawBehind {
+                drawCircle(
+                    seam, size.minDimension / 2 - 3.dp.toPx(),
+                    style = Stroke(
+                        1.5.dp.toPx(), cap = StrokeCap.Round,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())),
+                    ),
+                )
+            },
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+    ) { content(ink) }
+}
+
+/** Per la scala stagionale i gradi dipendono dal giorno: si mostrano quelli di [reference]. */
 @Composable
 fun Legend(scale: ResolvedScale, reference: LocalDate) {
     val definition = scale.definition
-    val percentile = definition.type == ScaleType.SEASONAL_PERCENTILE
+    val seasonal = definition.type == ScaleType.SEASONAL_PERCENTILE
     val boundaries = scale.boundariesFor(reference)
     Panel {
-        Text("I colori", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-        if (percentile) {
+        Text("I colori di questa coperta", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+        if (seasonal) {
             Muted(
-                if (boundaries == null) "Scala in calibrazione: le soglie in °C arrivano con lo storico."
-                else "Soglie in °C per il ${Texts.dayMonth(reference)}",
+                if (boundaries == null) "Sto imparando com'è di solito il tempo da queste parti."
+                else "I gradi sono quelli del ${Texts.dayMonth(reference)}: cambiano con la stagione.",
             )
         }
         definition.colors.forEachIndexed { index, color ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                YarnBall(color, "${index + 1}")
-                Text(Texts.band(definition, index), Modifier.weight(1f))
-                if (percentile && boundaries != null) Text(Texts.celsiusBand(boundaries, index))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                YarnBall(color, "", Modifier.size(44.dp))
+                Column {
+                    Text(Texts.capitalize(scale.names[index]), style = MaterialTheme.typography.titleMedium)
+                    val warmth = Texts.warmth(definition, index)
+                    Muted(if (seasonal && boundaries != null) "$warmth, ${Texts.degreesBand(boundaries, index, 0)}" else warmth)
+                }
             }
         }
-        Muted(scaleOrigin(scale))
     }
 }
 
@@ -574,28 +586,40 @@ fun scaleOrigin(scale: ResolvedScale): String {
 
 @Composable
 private fun Symbols() {
-    val rows = listOf(
-        "3" to "Fascia del colore, dato consolidato",
-        "~3" to "Fascia del colore, dato provvisorio",
-        DayState.PENDING.symbol to DayState.PENDING.label,
-        DayState.INCOMPLETE.symbol to "Dati incompleti, sfondo a righe",
-        DayState.ERROR.symbol to DayState.ERROR.label,
-        "✓" to "Riga fatta",
-    )
-    rows.forEach { (symbol, label) ->
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(symbol, Modifier.widthIn(min = 28.dp), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
-            Text(label, style = MaterialTheme.typography.bodyMedium)
+    val sample = Palette.coldToWarm(7)[1]
+    listOf(
+        Triple(DayState.CONSOLIDATED, sample, "Colore definitivo, con i gradi del giorno"),
+        Triple(DayState.PROVISIONAL, sample, "Imbastito: può ancora cambiare un pochino"),
+        Triple(DayState.FUTURE, null, "Deve ancora arrivare"),
+        Triple(DayState.PENDING, null, "Aspetto le temperature"),
+        Triple(DayState.INCOMPLETE, null, "Mancano alcune ore"),
+        Triple(DayState.ERROR, null, "Temperatura non arrivata, ci riprovo"),
+    ).forEach { (state, color, label) ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Pompon(state, color, Modifier.size(40.dp)) { if (state.symbol.isNotEmpty()) Text(state.symbol, color = it) }
+            Text(label)
         }
     }
-    Muted("Un bordo sottile indica un giorno futuro, uno spesso indica oggi.")
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { Heart() }
+        Text("Riga fatta")
+    }
 }
 
 @Composable
 fun MarkButton(marked: Boolean, enabled: Boolean, onMark: (Boolean) -> Unit) {
-    if (marked) {
-        OutlinedButton({ onMark(false) }, Modifier.fillMaxWidth()) { Text("Segna come da fare") }
-    } else {
-        Button({ onMark(true) }, Modifier.fillMaxWidth(), enabled = enabled) { Text("Segna come fatta") }
-    }
+    if (marked) SoftButton("Non è ancora fatta", Modifier.fillMaxWidth()) { onMark(false) }
+    else BigButton("Riga fatta!", enabled) { onMark(true) }
+}
+
+@Composable
+fun AggregateChoice(selected: Aggregate, onSelect: (Aggregate) -> Unit) {
+    Choices(Aggregate.entries, selected, Texts::aggregate, onSelect)
+    Muted(
+        when (selected) {
+            Aggregate.MEAN -> "La media di tutte le ore."
+            Aggregate.MEDIAN -> "La temperatura di mezzo: metà delle ore è più calda, metà più fredda."
+            Aggregate.IQR_MEAN -> "La media delle ore centrali, fra il primo e il terzo quartile: i picchi contano meno."
+        } + " Puoi cambiare idea quando vuoi.",
+    )
 }

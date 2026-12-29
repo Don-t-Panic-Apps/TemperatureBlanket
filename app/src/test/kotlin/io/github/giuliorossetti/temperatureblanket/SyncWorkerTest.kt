@@ -57,19 +57,19 @@ class SyncWorkerTest {
     fun `una notifica riepilogativa al primo carico poi una sola per giorno`() = runBlocking {
         create()
         assertEquals(Result.success(), work())
-        assertTrue(takeTexts().single().startsWith("27 nuovi giorni colorati"))
+        assertTrue(takeTexts().single().startsWith("27 colori nuovi"))
 
         work()
         assertEquals(emptyList<String>(), takeTexts())
 
         clock.advanceDays(1)
         work()
-        assertEquals("28 dic 2026: 8,0 °C, fascia 5–10 °C", takeTexts().single())
+        assertEquals("Lunedì 28 dicembre 2026, 8 gradi: tocca a una riga ghiaccio.", takeTexts().single())
 
         // Arriva il consolidato del 28: colore eventualmente rivisto, nessuna seconda notifica per quel giorno.
         clock.advanceDays(1)
         work()
-        assertTrue(takeTexts().single().startsWith("29 dic 2026"))
+        assertTrue(takeTexts().single().startsWith("Martedì 29 dicembre 2026"))
     }
 
     @Test

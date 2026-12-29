@@ -18,13 +18,13 @@ import java.util.Locale
 
 /** Situazione di un giorno così come va mostrata, indipendentemente dal colore. */
 enum class DayState(val symbol: String, val label: String) {
-    OUTSIDE("", "Fuori periodo"),
-    FUTURE("", "Giorno futuro"),
-    PENDING("…", "In attesa dei dati"),
-    PROVISIONAL("~", "Colorato, provvisorio"),
-    CONSOLIDATED("", "Colorato, consolidato"),
-    INCOMPLETE("½", "Dati incompleti"),
-    ERROR("!", "Errore di acquisizione"),
+    OUTSIDE("", "Fuori dalla coperta"),
+    FUTURE("", "Deve ancora arrivare"),
+    PENDING("…", "Aspetto le temperature"),
+    PROVISIONAL("", "Colore imbastito"),
+    CONSOLIDATED("", "Colore definitivo"),
+    INCOMPLETE("½", "Mancano alcune ore"),
+    ERROR("?", "Temperatura non arrivata"),
 }
 
 fun CalendarView.stateOf(date: LocalDate, now: Instant): DayState {
@@ -64,6 +64,39 @@ object Texts {
         return (if (rounded == "-0,0") "0,0" else rounded.replace('-', '−')) + " °C"
     }
 
+    /** Temperatura come la si direbbe a voce. */
+    fun degrees(value: Double): String {
+        val rounded = Math.round(value)
+        return (if (rounded < 0) "−${-rounded}" else "$rounded") + if (rounded == 1L || rounded == -1L) " grado" else " gradi"
+    }
+
+    /** Significato della fascia, senza numeri di fascia né simboli. */
+    fun warmth(definition: ScaleDefinition, index: Int): String {
+        val limits = definition.boundaries
+        if (definition.type == ScaleType.ABSOLUTE) return degreesBand(limits, index)
+        val middle = ((limits.getOrNull(index - 1) ?: 0.0) + (limits.getOrNull(index) ?: 100.0)) / 2
+        return when {
+            middle < 10 -> "molto più freddo del solito"
+            middle < 25 -> "più freddo del solito"
+            middle < 40 -> "un po' più fresco del solito"
+            middle <= 60 -> "come al solito"
+            middle <= 75 -> "un po' più mite del solito"
+            middle <= 90 -> "più caldo del solito"
+            else -> "molto più caldo del solito"
+        }
+    }
+
+    fun degreesBand(limits: List<Double>, index: Int, decimals: Int? = null): String {
+        fun format(value: Double) = if (decimals == null) number(value) else number(Math.round(value).toDouble())
+        return when (index) {
+            0 -> "sotto ${format(limits.first())} gradi"
+            limits.size -> "da ${format(limits.last())} gradi in su"
+            else -> "da ${format(limits[index - 1])} a ${format(limits[index])} gradi"
+        }
+    }
+
+    fun capitalize(text: String): String = capitalized(text)
+
     /** Numero senza zeri superflui: 5, 12,5, −3. */
     fun number(value: Double): String =
         BigDecimal(value).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros()
@@ -80,8 +113,8 @@ object Texts {
     }
 
     fun scaleType(type: ScaleType): String = when (type) {
-        ScaleType.ABSOLUTE -> "Soglie assolute"
-        ScaleType.SEASONAL_PERCENTILE -> "Percentili locali"
+        ScaleType.ABSOLUTE -> "In base ai gradi"
+        ScaleType.SEASONAL_PERCENTILE -> "Rispetto al solito"
     }
 
     fun band(definition: ScaleDefinition, index: Int): String = when (definition.type) {
@@ -112,19 +145,19 @@ object Texts {
         val day = view.days[date]
         return when (state) {
             DayState.OUTSIDE -> "Questo giorno non fa parte della coperta."
-            DayState.FUTURE -> "Verrà elaborato quando sarà interamente trascorso a ${view.location.name}."
+            DayState.FUTURE -> "Il colore arriva quando il giorno è finito."
             DayState.PENDING -> when {
-                day?.acquisition?.isColorable == true -> "Dati pronti: manca la calibrazione della scala."
-                else -> "Il giorno è trascorso, i dati non sono ancora arrivati."
+                day?.acquisition?.isColorable == true -> "Le temperature ci sono: sto ancora preparando i colori."
+                else -> "Il giorno è passato, le temperature arrivano a breve."
             }
             DayState.PROVISIONAL ->
                 if (day != null && day.acquisition?.progress()?.let { UpdatePolicy.isFinal(it, view.location.zone, now) } == true) {
-                    "Il dato consolidato non è disponibile: resta il valore provvisorio."
+                    "Puoi lavorarlo: resterà così."
                 } else {
-                    "Valore provvisorio. Il colore potrà cambiare quando arriverà ERA5-Land, circa sei giorni dopo."
+                    "Puoi lavorarlo, ma nei prossimi giorni potrebbe ancora cambiare un pochino."
                 }
-            DayState.CONSOLIDATED -> "Valore consolidato dalla rianalisi: non cambierà più."
-            DayState.INCOMPLETE -> "Mancano alcune ore: il giorno non viene colorato finché non è completo."
+            DayState.CONSOLIDATED -> "Non cambierà più."
+            DayState.INCOMPLETE -> "Il colore arriva quando la giornata è completa."
             DayState.ERROR -> day?.acquisition?.problem ?: "L'ultimo tentativo non è riuscito."
         }
     }

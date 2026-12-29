@@ -133,13 +133,13 @@ class ScreenshotTest {
         waitForText("Pisa")
         shoot("1-elenco")
         compose.onNodeWithText("Pisa").performClick()
-        waitForText("Ultime righe")
+        waitForText("Gli ultimi giorni")
         shoot("2-coperta")
         // La riga più vecchia non ancora fatta è la prossima; segnarla fa avanzare il lavoro.
         waitForText("Giovedì 1 gennaio 2026")
-        compose.onNodeWithText("Segna come fatta").performScrollTo().performClick()
+        compose.onNodeWithText("Riga fatta!").performScrollTo().performClick()
         waitForText("Venerdì 2 gennaio 2026")
-        compose.onNodeWithText("Calendario").performClick()
+        compose.onNodeWithText("Diario").performClick()
         waitForText("Dicembre 2026")
         shoot("2-calendario-assoluto")
         compose.onNodeWithContentDescription("Mese precedente").performClick()
@@ -150,8 +150,8 @@ class ScreenshotTest {
     fun `calendario percentile`() {
         seed(ScaleDefinition.percentilePreset.copy(historyYears = 5))
         show(1)
-        waitForText("Ultime righe")
-        compose.onNodeWithText("Calendario").performClick()
+        waitForText("Gli ultimi giorni")
+        compose.onNodeWithText("Diario").performClick()
         waitForText("Dicembre 2026")
         shoot("3-calendario-percentile")
     }
@@ -161,23 +161,23 @@ class ScreenshotTest {
         val id = seed(ScaleDefinition.absolutePreset)
         runBlocking { container.engine.prepareEstimate(id) }
         show(id)
-        waitForText("Immagina il resto")
-        compose.onNodeWithText("Immagina il resto").performScrollTo().performClick()
-        waitForText("I giorni mancanti hanno i colori del 2025.")
+        waitForText("Immagina come sarà")
+        compose.onNodeWithText("Immagina come sarà").performScrollTo().performClick()
+        waitForText("Il resto ha i colori del 2025, tanto per sognare un po'.")
         shoot("2b-coperta-immaginata")
-        compose.onNodeWithText("Gomitoli").performClick()
+        compose.onNodeWithText("Cestino").performClick()
         waitForText("Quanto la vuoi grande?")
-        waitForText("Condividi la lista")
+        waitForText("Condividi la lista della spesa")
         shoot("10-gomitoli")
-        compose.onNodeWithText("Cerca le tinte").performScrollTo().performClick()
+        compose.onNodeWithText("Cerca la lana").performScrollTo().performClick()
         waitForText("Scegli un filato")
         compose.onNode(hasText("Marca o nome") and hasSetTextAction()).performTextInput("mega ball")
         waitForText("Usa We Love Yarn Mega Ball")
         shoot("11-tinte")
         compose.onNodeWithText("Usa We Love Yarn Mega Ball").performClick()
-        waitForText("Confronta i negozi")
+        waitForText("Cerca nei negozi")
         shoot("12-tinte-scelte")
-        compose.onNodeWithText("Confronta i negozi").assertIsDisplayed()
+        compose.onNodeWithText("Cerca nei negozi").assertIsDisplayed()
         runBlocking {
             val view = container.repository.observe(id).first()!!
             assertEquals(1200, view.blanket.ballMetres)
@@ -186,12 +186,12 @@ class ScreenshotTest {
             assertTrue(list, list.contains("We Love Yarn Mega Ball: https://") && list.contains(view.shades.values.first().shade))
         }
         compose.onNodeWithContentDescription("Indietro").performClick()
-        waitForText("Vedi tinte e negozi")
+        waitForText("Tinte e negozi")
         compose.onNodeWithText("Matrimoniale").performScrollTo().performClick()
         compose.waitUntil(10_000) {
             runBlocking { container.repository.observe(id).first()!!.blanket.widthCm == 220 }
         }
-        compose.onNodeWithText("Condividi la lista").performScrollTo().assertIsEnabled()
+        compose.onNodeWithText("Condividi la lista della spesa").performScrollTo().assertIsEnabled()
     }
 
     @Test
@@ -199,8 +199,8 @@ class ScreenshotTest {
     fun `schermo stretto e caratteri grandi`() {
         seed(ScaleDefinition.percentilePreset.copy(historyYears = 5))
         show(1)
-        waitForText("Ultime righe")
-        compose.onNodeWithText("Calendario").performClick()
+        waitForText("Gli ultimi giorni")
+        compose.onNodeWithText("Diario").performClick()
         waitForText("Dicembre 2026")
         shoot("9-stretto")
     }
@@ -210,8 +210,8 @@ class ScreenshotTest {
     fun `calendario scuro`() {
         seed(ScaleDefinition.absolutePreset)
         show(1)
-        waitForText("Ultime righe")
-        compose.onNodeWithText("Calendario").performClick()
+        waitForText("Gli ultimi giorni")
+        compose.onNodeWithText("Diario").performClick()
         waitForText("Dicembre 2026")
         shoot("4-calendario-scuro")
     }
@@ -238,35 +238,46 @@ class ScreenshotTest {
         compose.onNodeWithText("Cerca").performClick()
         waitForText("Toscana, Italia")
         compose.onNodeWithText("Toscana, Italia").performClick()
-        waitForText("Cambia località")
+        waitForText("Cambia posto")
+        shoot("6-luogo")
+        compose.onNodeWithText("Avanti").performClick()
+        compose.onNodeWithText("L'anno che verrà, il 2027").performClick()
+        shoot("6b-periodo")
+        compose.onNodeWithText("Avanti").performClick()
+        compose.onNodeWithText("Rispetto al solito").performScrollTo().performClick()
+        compose.onNodeWithText("Bosco e lago").performScrollTo().performClick()
+        shoot("6c-colori")
+        // I colori si regolano già qui: se ne aggiunge uno e se ne toglie un altro.
+        compose.onNodeWithText("Regola i colori uno per uno").performScrollTo().performClick()
+        waitForText("7 colori")
+        compose.onNodeWithText("Aggiungi un colore più caldo").performScrollTo().performClick()
+        waitForText("8 colori")
+        compose.onNodeWithContentDescription("Altro su mora").performScrollTo().performClick()
+        compose.onNodeWithText("Togli").performClick()
+        waitForText("7 colori")
+        shoot("6d-regolazioni")
+        compose.onNodeWithText("Come riassumo una giornata").performScrollTo().performClick()
         compose.onNodeWithText("Media IQR").performScrollTo().performClick()
-        compose.onNodeWithText("Percentili locali").performScrollTo().performClick()
-        shoot("6-creazione")
-        // Le fasce si scelgono già qui: si parte da sette percentili e se ne aggiunge una.
-        compose.onNodeWithText("Viridis").performScrollTo().performClick()
-        compose.onNodeWithText("Aggiungi fascia più calda").performScrollTo().performClick()
-        waitForText("8 fasce")
-        compose.onNodeWithContentDescription("Azioni per la fascia 1").performScrollTo().performClick()
-        compose.onNodeWithText("Togli fascia").performClick()
-        waitForText("7 fasce")
-        shoot("6b-creazione-fasce")
-        compose.onNodeWithText("Avvia la coperta").performScrollTo().assertIsEnabled()
+        compose.onNodeWithText("Comincia la coperta").assertIsEnabled()
+        // Tornare indietro conserva le scelte.
+        compose.onNodeWithContentDescription("Indietro").performClick()
+        waitForText("L'anno che verrà, il 2027")
     }
 
     @Test
     fun `scala proposta e anteprima`() {
         val id = seed(ScaleDefinition.absolutePreset)
         show(id)
-        waitForText("Ultime righe")
+        waitForText("Gli ultimi giorni")
         compose.onNodeWithContentDescription("Altre azioni").performClick()
-        compose.onNodeWithText("Modifica scala").performClick()
-        waitForText("9 fasce")
+        compose.onNodeWithText("Cambia i colori").performClick()
+        waitForText("9 colori")
         shoot("7-editor")
         val wider = ScaleDefinition.absolutePreset.copy(boundaries = listOf(0.0, 4.0, 8.0, 12.0, 18.0, 24.0), colors = ColorRamp.RAINBOW.colors(7))
         runBlocking { container.repository.proposeScale(id, wider) }
-        waitForText("Applica la scala")
+        waitForText("Mi piace, usa questi")
         shoot("8-anteprima")
-        compose.onNodeWithText("Applica la scala").performClick()
-        waitForText("Ultime righe")
+        compose.onNodeWithText("Mi piace, usa questi").performClick()
+        waitForText("Gli ultimi giorni")
     }
 }

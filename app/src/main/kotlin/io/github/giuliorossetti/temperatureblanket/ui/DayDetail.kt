@@ -14,7 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -61,7 +60,7 @@ fun DayDetailContent(
     val day = view.days[date]
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(Texts.longDate(date), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         if (day?.band != null && day.value != null) BandHeader(view, day, day.band, day.value)
@@ -71,9 +70,9 @@ fun DayDetailContent(
         }
         if (day?.band != null || day?.marked == true) MarkButton(day.marked, day.band != null, onMark)
         if (day?.band != null && view.rows.any { it.date < date && !it.marked }) {
-            TextButton(onMarkThrough, Modifier.fillMaxWidth()) { Text("Segna fatte tutte fino a questo giorno") }
+            SoftButton("Fatte tutte fino a qui", Modifier.fillMaxWidth(), onClick = onMarkThrough)
         }
-        if (day != null) Facts(view, day)
+        if (day?.statistics != null) Tucked("Per i curiosi") { Facts(view, day) }
     }
 }
 
@@ -82,15 +81,14 @@ private fun BandHeader(view: CalendarView, day: DayView, band: Int, value: Doubl
     val scale = view.scale ?: return
     val color = scale.definition.colors[band]
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        YarnBall(color, "${band + 1}", Modifier.size(88.dp))
+        YarnBall(color, "", Modifier.size(104.dp))
         Column {
-            Text(Texts.temperature(value), style = MaterialTheme.typography.headlineMedium)
-            Text("${Texts.aggregate(view.calendar.aggregate)}, fascia ${band + 1}: ${Texts.band(scale.definition, band)}")
-            val boundaries = scale.boundariesFor(day.date)
-            if (scale.definition.type == ScaleType.SEASONAL_PERCENTILE && boundaries != null) {
-                Muted("In questo giorno dell'anno: ${Texts.celsiusBand(boundaries, band)}")
-            }
-            HexCode(color)
+            Text(Texts.capitalize(scale.names[band]), style = MaterialTheme.typography.headlineMedium)
+            Text(
+                if (scale.definition.type == ScaleType.SEASONAL_PERCENTILE) "${Texts.degrees(value)}, ${Texts.warmth(scale.definition, band)}"
+                else Texts.degrees(value),
+            )
+            view.shades[color]?.let { Muted("${it.lineName}, ${it.shade}") }
         }
     }
 }
@@ -99,7 +97,13 @@ private fun BandHeader(view: CalendarView, day: DayView, band: Int, value: Doubl
 private fun Facts(view: CalendarView, day: DayView) {
     val statistics = day.statistics?.values
     if (statistics != null) {
-        HorizontalDivider()
+        val scale = view.scale
+        if (scale != null && day.band != null) {
+            val limits = scale.boundariesFor(day.date)
+            Fact("Fascia ${day.band + 1}", if (limits == null) Texts.band(scale.definition, day.band) else Texts.celsiusBand(limits, day.band))
+            if (scale.definition.type == ScaleType.SEASONAL_PERCENTILE) Fact("Percentile", Texts.band(scale.definition, day.band))
+            HexCode(scale.definition.colors[day.band])
+        }
         for (aggregate in Aggregate.entries) {
             val chosen = if (aggregate == view.calendar.aggregate) " (in uso)" else ""
             Fact(Texts.aggregate(aggregate) + chosen, Texts.temperature(statistics.value(aggregate)))

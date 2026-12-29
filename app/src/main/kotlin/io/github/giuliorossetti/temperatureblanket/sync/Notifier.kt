@@ -36,9 +36,8 @@ class Notifier(private val context: Context, private val repository: CalendarRep
         val single = dates.singleOrNull()?.let { view.days[it] }
         val text = when {
             single?.value != null && single.band != null && view.scale != null ->
-                "${Texts.date(single.date)}: ${Texts.temperature(single.value)}, fascia " +
-                    Texts.band(view.scale.definition, single.band)
-            else -> "${dates.size} nuovi giorni colorati, dal ${Texts.date(dates.first())} al ${Texts.date(dates.last())}"
+                "${Texts.longDate(single.date)}, ${Texts.degrees(single.value)}: tocca a una riga ${view.scale.names[single.band]}."
+            else -> "${dates.size} colori nuovi, dal ${Texts.date(dates.first())} al ${Texts.date(dates.last())}. Con calma, un punto alla volta."
         }
         createChannel()
         val open = Intent(context, MainActivity::class.java)
@@ -60,7 +59,7 @@ class Notifier(private val context: Context, private val repository: CalendarRep
 
     private fun createChannel() {
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Nuovi giorni colorati", NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(CHANNEL, "Colori nuovi", NotificationManager.IMPORTANCE_DEFAULT),
         )
     }
 

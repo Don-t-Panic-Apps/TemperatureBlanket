@@ -21,8 +21,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -87,7 +85,7 @@ fun ShadesScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit) 
     val list = rememberLazyListState()
     var editing by remember { mutableStateOf<YarnShadeEntity?>(null) }
 
-    Scaffold(topBar = { BackBar("Tinte in commercio", onBack) }) { padding ->
+    Scaffold(topBar = { BackBar("La lana giusta", onBack) }) { padding ->
         val view = current ?: return@Scaffold
         // Il riepilogo compare in cima: ci si va solo dopo che è stato inserito, altrimenti resta fuori vista.
         val chosen = view.shades.values.firstOrNull()?.lineName
@@ -108,18 +106,15 @@ fun ShadesScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit) 
             item(key = "search") {
                 Section(if (view.shades.isEmpty()) "Scegli un filato" else "Cambia filato") {
                     Muted(
-                        "Filati di spessore ${view.blanket.weight.label.lowercase()}, dal più vicino ai tuoi colori. " +
-                            "In alto i colori della coperta, in basso le tinte vere.",
+                        "Sopra i tuoi colori, sotto quelli dei gomitoli veri. I più somiglianti sono in cima.",
                     )
-                    OutlinedTextField(
-                        query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Marca o nome") }, singleLine = true,
-                    )
+                    SoftField(query, { query = it }, "Marca o nome", Modifier.fillMaxWidth())
                 }
             }
             val found = lines?.filter { it.line.fullName.contains(query.trim(), ignoreCase = true) }
             when {
-                found == null -> item { Muted("Confronto le cartelle colori.") }
-                found.isEmpty() -> item { Muted("Nessun filato di questo spessore. Prova un altro nome, o un altro spessore in Gomitoli.") }
+                found == null -> item { Muted("Tiro fuori le cartelle colori…") }
+                found.isEmpty() -> item { Muted("Non ne trovo. Prova un altro nome, o un altro filato nel Cestino.") }
                 else -> items(found, key = { it.line.fullName }) { LineRow(it, view) { model.useLine(it) } }
             }
             item(key = "credits") {
@@ -143,7 +138,7 @@ private fun LineRow(match: LineMatch, view: CalendarView, onUse: () -> Unit) {
     val line = match.line
     val chosen = view.shades.values.any { it.lineName == line.fullName }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Column(Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(10.dp)).drawKnitOver()) {
+        Column(Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(24.dp)).drawKnitOver()) {
             val wanted = view.scale?.definition?.colors.orEmpty()
             // Le tinte arrivano nell'ordine dei colori richiesti, che possono essere meno di quelli della scala.
             val targets = remember(match, wanted) { targetsOf(match, wanted) }
@@ -151,8 +146,8 @@ private fun LineRow(match: LineMatch, view: CalendarView, onUse: () -> Unit) {
             ColorBand(match.shades.map { it.shade.color }, Modifier.weight(1f))
         }
         Text(line.fullName, style = MaterialTheme.typography.titleMedium)
-        Muted("Nel complesso ${closeness(match.difference)}. ${line.ballMetres} m ogni ${line.ballGrams} g, ${line.shades.size} tinte.")
-        if (chosen) Muted("È il filato che hai scelto.") else OutlinedButton(onUse) { Text("Usa ${line.fullName}") }
+        Muted("${Texts.capitalize(closeness(match.difference))}. Gomitoli da ${line.ballGrams} g, ${line.ballMetres} metri.")
+        if (chosen) Muted("È quello che hai scelto.") else SoftButton("Usa ${line.fullName}", onClick = onUse)
     }
 }
 
@@ -177,12 +172,12 @@ private fun ChosenYarn(view: CalendarView, onEdit: (YarnShadeEntity) -> Unit, on
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LinkButton("Pagina del filato", first.url)
             Shops.retailersOf(first.lineName).forEach { (shop, url) -> LinkButton(shop, url) }
-            LinkButton("Confronta i negozi", Shops.search(first.lineName))
+            LinkButton("Cerca nei negozi", Shops.search(first.lineName))
         }
-        colors.forEachIndexed { index, color ->
-            val shade = view.shades[color] ?: return@forEachIndexed
+        colors.forEach { color ->
+            val shade = view.shades[color] ?: return@forEach
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                YarnBall(color, "${index + 1}", Modifier.size(44.dp))
+                YarnBall(color, "", Modifier.size(44.dp))
                 YarnBall(shade.shadeColor, "", Modifier.size(44.dp))
                 Column(Modifier.weight(1f)) {
                     Text(shade.shade, style = MaterialTheme.typography.titleSmall)
@@ -195,9 +190,9 @@ private fun ChosenYarn(view: CalendarView, onEdit: (YarnShadeEntity) -> Unit, on
             }
         }
         if (colors.any { it !in view.shades }) {
-            Muted("I colori che non compaiono qui non servono, secondo la stima, oppure sono stati cambiati dopo la scelta.")
+            Muted("I colori che non vedi qui non dovrebbero servirti, oppure li hai cambiati dopo.")
         }
-        TextButton(onClear) { Text("Togli il filato") }
+        TextButton(onClear) { Text("Scelgo un'altra lana") }
     }
 }
 

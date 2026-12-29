@@ -67,6 +67,9 @@ private class KnitPattern(area: Size, stitchWidth: Float, private val stitchHeig
     }
 }
 
+fun DrawScope.knitTexture(area: Size, stitchWidth: Float, stitchHeight: Float, strength: Float) =
+    KnitPattern(area, stitchWidth, stitchHeight).draw(this, strength)
+
 /** Dà a uno sfondo l'aspetto di un campione a maglia. */
 fun Modifier.knitted(stitch: Dp, strength: Float = 1f): Modifier = drawWithCache {
     val pattern = KnitPattern(size, stitch.toPx(), stitch.toPx() * 0.85f)
@@ -205,9 +208,10 @@ fun YarnBall(color: Int, label: String, modifier: Modifier = Modifier) = Box(mod
     }
 }
 
-private fun DrawScope.yarnBall(color: Color) {
-    val radius = size.minDimension * 0.42f
-    val center = Offset(size.width * 0.46f, size.height * 0.46f)
+private fun DrawScope.yarnBall(color: Color) =
+    yarnBall(color, Offset(size.width * 0.46f, size.height * 0.46f), size.minDimension * 0.42f)
+
+fun DrawScope.yarnBall(color: Color, center: Offset, radius: Float) {
     val tail = Path().apply {
         moveTo(center.x - radius * 0.2f, center.y + radius * 0.93f)
         cubicTo(

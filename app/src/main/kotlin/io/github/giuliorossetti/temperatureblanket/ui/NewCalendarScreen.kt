@@ -3,16 +3,25 @@ package io.github.giuliorossetti.temperatureblanket.ui
 import android.Manifest
 import android.annotation.SuppressLint
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -22,18 +31,22 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -59,7 +72,7 @@ private val EARLIEST = LocalDate.of(1950, 1, 2)
 private const val MAX_YEARS = 100L
 
 class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
-    private val today = LocalDate.now(container.clock)
+    val today: LocalDate = LocalDate.now(container.clock)
 
     var query by mutableStateOf("")
     var results by mutableStateOf<List<Place>>(emptyList())
@@ -75,6 +88,8 @@ class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
     var message by mutableStateOf<String?>(null)
         private set
 
+    /** 0 luogo, 1 periodo, 2 colori. */
+    var step by mutableIntStateOf(0)
     var name by mutableStateOf("")
     var start by mutableStateOf<LocalDate>(LocalDate.of(today.year, 1, 1))
     var end by mutableStateOf<LocalDate>(LocalDate.of(today.year, 12, 31))
@@ -160,12 +175,15 @@ class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
     /** Quattro decimali: circa dieci metri, ben oltre la risoluzione dei dati. */
     private fun round(value: Double) = BigDecimal(value).setScale(4, RoundingMode.HALF_UP).toDouble()
 
+    /** Che cosa impedisce di proseguire dal passo attuale. */
     val problem: String?
         get() = when {
-            place == null -> "Scegli una località."
+            place == null -> "Scegli un posto."
+            step == 0 -> null
             end.isBefore(start) -> "La data finale precede quella iniziale."
             start.isBefore(EARLIEST) -> "I dati cominciano dal ${Texts.date(EARLIEST)}."
             end.isAfter(start.plusYears(MAX_YEARS)) -> "Il periodo è troppo lungo."
+            step == 1 -> null
             else -> scale.toDefinition().problem()
         }
 
@@ -185,116 +203,165 @@ class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
     }
 }
 
+private val questions = listOf("Che cielo guardiamo?", "Quale tempo racconta?", "Di che colori la vuoi?")
+
 @Composable
 fun NewCalendarScreen(container: AppContainer, key: String, onBack: () -> Unit, onCreated: (Long) -> Unit) {
     val model = viewModel(key = key) { NewCalendarViewModel(container) }
     val locationPermission = rememberLauncherForActivityResult(RequestPermission()) { granted ->
         if (granted) model.useDevice() else model.permissionDenied()
     }
-    // Il calendario si crea comunque: senza permesso gli aggiornamenti si leggono nell'app.
+    // La coperta comincia comunque: senza permesso i colori nuovi si leggono nell'app.
     val notificationPermission = rememberLauncherForActivityResult(RequestPermission()) { model.create(onCreated) }
+    val back = { if (model.step == 0) onBack() else model.step-- }
+    BackHandler(enabled = model.step > 0) { back() }
 
-    Scaffold(topBar = { BackBar("Nuova coperta", onBack) }) { padding ->
-        Column(
-            Modifier.padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
-        ) {
-            LocationSection(model) { locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
-            PeriodSection(model)
-            Section("Temperatura del giorno") {
-                Choices(Aggregate.entries, model.aggregate, Texts::aggregate) { model.aggregate = it }
-                Muted(
-                    when (model.aggregate) {
-                        Aggregate.MEAN -> "Media aritmetica di tutte le ore."
-                        Aggregate.MEDIAN -> "Valore centrale delle ore ordinate."
-                        Aggregate.IQR_MEAN -> "Media delle sole ore fra il primo e il terzo quartile: attenua i picchi."
-                    } + " Potrai cambiarla senza riscaricare i dati.",
-                )
-            }
-            ScaleFields(model.scale, active = null) { model.scale = it }
-            val problem = model.problem
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !container.notifier.isAllowed()) {
+    Scaffold(
+        topBar = { BackBar("Nuova coperta", back) },
+        bottomBar = {
+            Column(
+                Modifier.navigationBarsPadding().imePadding().padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val problem = model.problem
+                // Senza un posto il primo passo parla già da sé: niente avvisi prima ancora di cominciare.
+                if (problem != null && model.place != null) Text(problem, color = MaterialTheme.colorScheme.error)
+                BigButton(if (model.step < 2) "Avanti" else "Comincia la coperta", problem == null && !model.busy) {
+                    when {
+                        model.step < 2 -> model.step++
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !container.notifier.isAllowed() ->
                             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            model.create(onCreated)
-                        }
-                    },
-                    enabled = problem == null && !model.busy,
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Avvia la coperta") }
-                Muted(problem ?: "Riceverai una notifica quando si colora un nuovo giorno, se lo consenti.")
+                        else -> model.create(onCreated)
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        val scroll = key(model.step) { rememberScrollState() }
+        Column(
+            Modifier.padding(padding).verticalScroll(scroll).padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                val colors = model.scale.colors
+                Sheep(Color(colors[(model.step + 1) * (colors.size - 1) / 4]), Modifier.width(96.dp), hop = model.step)
+                Column {
+                    Muted("Passo ${model.step + 1} di 3")
+                    Text(questions[model.step], style = MaterialTheme.typography.headlineSmall)
+                }
+            }
+            when (model.step) {
+                0 -> PlaceStep(model) { locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
+                1 -> PeriodStep(model)
+                else -> {
+                    ScaleFields(model.scale, active = null, open = false) { model.scale = it }
+                    Tucked("Come riassumo una giornata") { AggregateChoice(model.aggregate) { model.aggregate = it } }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun LocationSection(model: NewCalendarViewModel, onUseDevice: () -> Unit) = Section("Località") {
+private fun PlaceStep(model: NewCalendarViewModel, onUseDevice: () -> Unit) {
     val place = model.place
     if (place != null) {
         Panel {
-            Text(place.name, style = MaterialTheme.typography.titleMedium)
+            Text(place.name, style = MaterialTheme.typography.titleLarge)
             listOfNotNull(place.area, place.country).joinToString(", ").takeIf { it.isNotEmpty() }?.let { Text(it) }
-            Muted("${Texts.number(place.latitude)}, ${Texts.number(place.longitude)}, fuso ${place.zoneId}")
-            TextButton(model::clearPlace) { Text("Cambia località") }
+            SoftButton("Cambia posto", onClick = model::clearPlace)
         }
-        OutlinedTextField(
-            model.name, { model.name = it }, Modifier.fillMaxWidth(), label = { Text("Nome della coperta") },
-            singleLine = true,
-        )
-        return@Section
+        SoftField(model.name, { model.name = it }, "Come la chiamiamo?", Modifier.fillMaxWidth())
+        return
     }
+    Text("La tua città, quella dei nonni, o un posto che porti nel cuore.")
+    SoftField(
+        model.query, { model.query = it }, "Città", Modifier.fillMaxWidth(),
+        keyboard = KeyboardOptions(imeAction = ImeAction.Search), actions = KeyboardActions(onSearch = { model.search() }),
+    )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
-            model.query, { model.query = it }, Modifier.weight(1f), label = { Text("Città") }, singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { model.search() }),
-        )
-        Button(model::search, Modifier.padding(top = 12.dp)) { Text("Cerca") }
+        SoftButton("Cerca", onClick = model::search)
+        SoftButton("Sono qui adesso", onClick = onUseDevice)
     }
-    if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape))
     model.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     model.results.forEach { result ->
-        Column(Modifier.fillMaxWidth().clickable { model.choose(result) }.padding(vertical = 12.dp)) {
-            Text(result.name, style = MaterialTheme.typography.bodyLarge)
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .clickable(role = Role.Button) { model.choose(result) }.padding(horizontal = 20.dp, vertical = 14.dp),
+        ) {
+            Text(result.name, style = MaterialTheme.typography.titleMedium)
             Muted(listOfNotNull(result.area, result.country).joinToString(", "))
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onUseDevice) { Text("Usa la mia posizione") }
-        TextButton({ model.manual = !model.manual }) { Text("Coordinate") }
-    }
+    TextButton({ model.manual = !model.manual }) { Text("Preferisco scrivere le coordinate") }
     if (model.manual) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
-                model.latitude, { model.latitude = it }, Modifier.weight(1f), label = { Text("Latitudine") }, singleLine = true,
-            )
-            OutlinedTextField(
-                model.longitude, { model.longitude = it }, Modifier.weight(1f), label = { Text("Longitudine") }, singleLine = true,
-            )
+            SoftField(model.latitude, { model.latitude = it }, "Latitudine", Modifier.weight(1f))
+            SoftField(model.longitude, { model.longitude = it }, "Longitudine", Modifier.weight(1f))
         }
-        OutlinedTextField(
-            model.zone, { model.zone = it }, Modifier.fillMaxWidth(), label = { Text("Fuso orario (facoltativo)") },
-            supportingText = { Text("Se vuoto, viene ricavato dalle coordinate.") }, singleLine = true,
+        SoftField(
+            model.zone, { model.zone = it }, "Fuso orario, se vuoi", Modifier.fillMaxWidth(),
+            hint = "Lascialo vuoto e lo trovo io dalle coordinate.",
         )
-        Button(model::useCoordinates) { Text("Usa queste coordinate") }
+        SoftButton("Usa queste coordinate", onClick = model::useCoordinates)
+    }
+}
+
+private class PeriodIdea(val label: String, val range: DateRange)
+
+@Composable
+private fun PeriodStep(model: NewCalendarViewModel) {
+    var picking by remember { mutableStateOf<String?>(null) }
+    val today = model.today
+    val ideas = remember(today) {
+        fun year(value: Int) = DateRange(LocalDate.of(value, 1, 1), LocalDate.of(value, 12, 31))
+        listOf(
+            PeriodIdea("L'anno che verrà, il ${today.year + 1}", year(today.year + 1)),
+            PeriodIdea("Quest'anno, il ${today.year}", year(today.year)),
+            PeriodIdea("Un anno a partire da oggi", DateRange(today, today.plusYears(1).minusDays(1))),
+            PeriodIdea("L'anno passato, il ${today.year - 1}", year(today.year - 1)),
+        )
+    }
+    ideas.forEach { idea ->
+        val chosen = model.start == idea.range.start && model.end == idea.range.end
+        PeriodCard(idea.label, "Dal ${Texts.date(idea.range.start)} al ${Texts.date(idea.range.end)}", chosen) {
+            model.start = idea.range.start
+            model.end = idea.range.end
+        }
+    }
+    PeriodCard("Un anno speciale", "Il primo di un bimbo, il primo insieme: scegli il giorno da cui parte", false) { picking = "special" }
+    Section("Oppure scegli le date") {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SoftButton("Dal ${Texts.date(model.start)}") { picking = "start" }
+            SoftButton("Al ${Texts.date(model.end)}") { picking = "end" }
+        }
+        Muted("I giorni già passati li trovi subito colorati, gli altri arrivano uno alla volta.")
+    }
+    when (picking) {
+        "start" -> PickDate(model.start, { model.start = it }) { picking = null }
+        "end" -> PickDate(model.end, { model.end = it }) { picking = null }
+        "special" -> PickDate(
+            model.start,
+            {
+                model.start = it
+                model.end = it.plusYears(1).minusDays(1)
+            },
+        ) { picking = null }
     }
 }
 
 @Composable
-private fun PeriodSection(model: NewCalendarViewModel) = Section("Periodo") {
-    var picking by remember { mutableStateOf<String?>(null) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton({ picking = "start" }, Modifier.weight(1f)) { Text("Dal ${Texts.date(model.start)}") }
-        OutlinedButton({ picking = "end" }, Modifier.weight(1f)) { Text("Al ${Texts.date(model.end)}") }
-    }
-    Muted("La data finale può essere futura: i colori arrivano man mano che i giorni passano.")
-    when (picking) {
-        "start" -> PickDate(model.start, { model.start = it }) { picking = null }
-        "end" -> PickDate(model.end, { model.end = it }) { picking = null }
+private fun PeriodCard(title: String, text: String, chosen: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+            .background(if (chosen) scheme.primaryContainer else scheme.surfaceContainerLow)
+            .then(if (chosen) Modifier.stitched(scheme.primary) else Modifier)
+            .selectable(chosen, role = Role.RadioButton, onClick = onClick).padding(horizontal = 22.dp, vertical = 18.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Muted(text)
     }
 }
 
