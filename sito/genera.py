@@ -16,6 +16,8 @@ from testi import EN, IT
 HERE = Path(__file__).parent
 ROOT = HERE.parent
 APP = "temperature-blanket.apk"
+# I social vogliono indirizzi completi, anche per l'immagine di anteprima.
+HOME = "https://don-t-panic-apps.github.io/TemperatureBlanket/"
 ORG = "Don't Panic Apps"
 ORG_URL = "https://github.com/Don-t-Panic-Apps"
 # L'immagine del profilo su GitHub, usata finché non c'è un logo in sito/organizzazione.png.
@@ -58,6 +60,7 @@ def page(t, mb, has_logo, template="modello.html"):
 
     values = {k: e(v) for k, v in t.items() if isinstance(v, str) and k not in ("credits", "made")}
     values.update(
+        home=HOME, address=HOME + t["path"], preview=f"{HOME}anteprima-{lang}.jpg",
         credits=t["credits"], button=button,
         made=t["made"].format(org=f'<a href="{ORG_URL}">{e(ORG)}</a>'),
         org_logo=f'<a href="{ORG_URL}"><img src="{t["base"]}organizzazione.png" width="64" height="64" alt="{e(ORG)}"></a>' if has_logo else "",
@@ -90,7 +93,7 @@ def main():
     shutil.rmtree(a.out, ignore_errors=True)
     (a.out / "it").mkdir(parents=True)
     (a.out / "font").mkdir()
-    for f in ("stile.css", "lana.js", "maglia.js", "lingua.js"):
+    for f in ("stile.css", "lana.js", "maglia.js", "lingua.js", "anteprima-it.jpg", "anteprima-en.jpg"):
         shutil.copy(HERE / f, a.out)
     shutil.copy(ROOT / "docs/logo.svg", a.out)
     for f in (ROOT / "app/src/main/res/font").glob("*.ttf"):

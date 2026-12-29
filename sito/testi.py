@@ -39,6 +39,7 @@ PRIVACY_EN = [
 ]
 
 IT = dict(
+    locale="it_IT", preview_alt="Una pecorella con la sciarpa seduta su una coperta a righe colorate, davanti a una finestra in autunno",
     lang="it", other="en", other_name="English", other_href="../", base="../", path="it/",
     title="Temperature Blanket, un anno di tempo da tenere sulle ginocchia",
     description="L'app Android gratuita per chi lavora a maglia o all'uncinetto: ogni giorno ti dice di che colore fare la prossima riga, guardando che tempo ha fatto.",
@@ -104,6 +105,7 @@ IT = dict(
 )
 
 EN = dict(
+    locale="en_GB", preview_alt="A sheep in a scarf sitting on a blanket of coloured stripes, by a window in autumn",
     lang="en", other="it", other_name="Italiano", other_href="it/", base="", path="",
     title="Temperature Blanket, a year of weather for your lap",
     description="The free Android app for knitters and crocheters: every day it tells you which colour to work next, from the weather you've had.",

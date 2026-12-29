@@ -71,6 +71,8 @@ La CI (`.github/workflows/ci.yml`) esegue test, lint e build a ogni push e pubbl
 
 `sito/` contiene il sito dell'app, in italiano e inglese. La CI lo genera a ogni build con le schermate prodotte dai test e lo conserva nell'artefatto `sito`; da `main` lo pubblica su GitHub Pages, insieme all'app firmata da scaricare. Senza la chiave di firma il pulsante dice che il download arriva a breve.
 
+L'immagine che appare condividendo il link si ridisegna con `tools/anteprima_social.py`.
+
 Per attivarlo: **Settings > Pages > Source: GitHub Actions**. Con un repository privato serve un piano GitHub a pagamento; il sito resta comunque visibile a tutti.
 
 ## Play Store
