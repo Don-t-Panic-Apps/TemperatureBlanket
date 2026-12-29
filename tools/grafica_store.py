@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).parent.parent
 OUT = ROOT / "fastlane/metadata/android"
 TEXTS = {"it-IT": ("Un anno di tempo,<br>una riga alla volta"), "en-GB": ("A year of weather,<br>one row at a time")}
-wool = (ROOT / "sito/maglia.js").read_text().split("const scarf =")[0]
+wool = (ROOT / "sito/lana.js").read_text()
 fonts = (ROOT / "app/src/main/res/font").as_uri()
 # Il negozio arrotonda da sé gli angoli dell'icona.
 icon = re.sub(r'rx="16"', 'rx="0"', (ROOT / "docs/logo.svg").read_text())

@@ -5,13 +5,13 @@
 :root {
   color-scheme: light dark;
   --room: #FBF0F1; --milk: #FFFBFA; --ink: #4A2C3A; --soft: #7A5A68;
-  --berry: #B24A6C; --on-berry: #FFF; --blush: #F9DCE3; --on-blush: #5A1C33; --thread: #EBC9D1; --empty: #F0DCE0;
+  --berry: #B24A6C; --on-berry: #FFF; --blush: #F9DCE3; --on-blush: #5A1C33; --thread: #EBC9D1; --empty: #F0DCE0; --frame: #FFFBFA;
   --scarf: 26px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --room: #2B1D24; --milk: #3A2932; --ink: #F8E9ED; --soft: #DCC2CC;
-    --berry: #F3A9BF; --on-berry: #551A30; --blush: #6E2F47; --on-blush: #FCDFE7; --thread: #6B4F5B; --empty: #513B45;
+    --berry: #F3A9BF; --on-berry: #551A30; --blush: #6E2F47; --on-blush: #FCDFE7; --thread: #6B4F5B; --empty: #513B45; --frame: #6B4F5B;
   }
 }
 @media (min-width: 60rem) { :root { --scarf: 84px } }
@@ -38,45 +38,84 @@ nav { display: flex; gap: 1.5rem; font-weight: 700 }
 nav a { padding: .6rem 0 }
 
 .hero { display: grid; gap: 2.5rem; align-items: center; padding-top: clamp(2rem, 5vw, 4rem) }
-@media (min-width: 52rem) { .hero { grid-template-columns: 1.25fr 1fr } }
+@media (min-width: 52rem) { .hero { grid-template-columns: 1.1fr 1fr } }
 .lead { font-size: 1.3rem; max-width: 34ch }
 .button { display: inline-block; background: var(--berry); color: var(--on-berry); font-weight: 700; font-size: 1.25rem; text-decoration: none; padding: 1rem 2rem; border-radius: 999px; margin: .75rem 0 .5rem; box-shadow: inset 0 0 0 5px var(--berry), inset 0 0 0 6.5px color-mix(in srgb, var(--on-berry) 45%, transparent) }
 a.button:hover { background: color-mix(in srgb, var(--berry) 88%, var(--ink)) }
 .button.off { background: var(--empty); color: var(--soft); box-shadow: none }
 .note { color: var(--soft); font-size: 1rem }
-.phone { display: block; width: 100%; height: auto; border: 9px solid #4A2C3A; border-radius: 34px; background: var(--milk) }
-@media (prefers-color-scheme: dark) { .phone { border-color: #120B0F } }
-.stage { max-width: 19rem; margin: 0 auto; width: 100% }
-#sheep { display: block; width: 9rem; height: 8.4rem; margin: 0 auto -.35rem }
+.view { margin: 0 auto; width: 100%; max-width: min(32rem, max(17rem, 66vh)) }
+#window { display: block; width: 100%; aspect-ratio: 520 / 616; cursor: pointer }
+.view figcaption { display: flex; align-items: center; gap: .85rem; margin-top: .75rem }
+#dot { flex: none; width: 2.5rem; height: 2.5rem; border-radius: 50%; border: 2px dashed color-mix(in srgb, var(--ink) 30%, transparent) }
+#date { display: block; font: 700 1.375rem/1.15 Grandstander, sans-serif }
+#what { color: var(--soft) }
+button { font: 700 1rem/1.2 Nunito, sans-serif; color: var(--on-blush); background: var(--blush); border: 0; border-radius: 999px; padding: .85rem 1.25rem; cursor: pointer }
+button:hover { background: color-mix(in srgb, var(--blush) 85%, var(--berry)) }
+#play { margin-left: auto }
+input[type=range] { width: 100%; height: 2.75rem; accent-color: var(--berry); margin: .25rem 0 0 }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 
-.try { display: grid; gap: 1.5rem; align-items: center }
-@media (min-width: 46rem) { .try { grid-template-columns: 1.4fr 1fr } }
-.try label { font-weight: 700; display: block }
-#degrees { width: 100%; max-width: 30rem; height: 3rem; accent-color: var(--berry) }
-.answer { min-height: 4.5rem; margin: 0 }
-.answer span { display: block; color: var(--soft) }
-.answer strong { font-size: 1.75rem }
-#ball { width: min(100%, 17rem); height: 17rem; margin: 0 auto }
-
-.how { display: grid; gap: 2rem 3rem; counter-reset: n; margin-top: 2rem }
+#roll { display: block; width: 100%; height: 88px; margin-top: 1rem }
+.how { display: grid; gap: 2rem 3rem; margin-top: 1rem }
 @media (min-width: 52rem) { .how { grid-template-columns: repeat(3, 1fr) } }
-.how li { border-top: 3px dashed var(--thread); padding-top: 1.25rem }
 .how p { margin: 0 }
 
-.shots { display: flex; gap: 1.75rem; overflow-x: auto; scroll-snap-type: x proximity; padding: .75rem 1.5rem 1.5rem 0; margin-top: 1.5rem }
-.shots li { flex: 0 0 min(17rem, 74vw); scroll-snap-align: start }
-.shots h3 { margin-top: 1.25rem }
-.shots p { margin: 0 }
+.phone { position: relative; border: 9px solid #4A2C3A; border-radius: 34px; background: var(--milk); overflow: hidden; aspect-ratio: 9 / 16; transform: rotate(var(--tilt, 0deg)); transition: transform .7s cubic-bezier(.3, 1.6, .5, 1) }
+@media (prefers-color-scheme: dark) { .phone { border-color: #120B0F } }
+.story li img { width: min(17rem, 74vw); height: auto; border: 8px solid #4A2C3A; border-radius: 30px; display: block; margin-bottom: 1.25rem }
+.story li { margin-bottom: 3rem }
+.device { display: none }
+.alive .device { display: block }
+.screen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .6s cubic-bezier(.3, .9, .3, 1) }
+.screen.next { transform: translateY(101%) }
+.screen.past { transform: scale(.94) }
+.screen.now { z-index: 1 }
+.screen.next { z-index: 2 }
+.alive .story li { margin: 0; display: flex; flex-direction: column; justify-content: center; transition: opacity .4s; opacity: .32 }
+.alive .story li.now { opacity: 1 }
+.story h3 { font-size: clamp(1.5rem, 3.4vw, 2.25rem) }
+.story p { margin: 0; font-size: 1.2rem; max-width: 34ch }
+@media (min-width: 52rem) {
+  .alive .story { display: grid; grid-template-columns: 1.15fr 1fr; gap: 4rem }
+  .device { grid-column: 2; grid-row: 1 }
+  .story ol { grid-column: 1; grid-row: 1 }
+  .alive .story li { min-height: 72vh }
+  .phone { position: sticky; top: max(4vh, 50vh - 19rem); width: min(100%, 20rem, 50vh); margin: 0 auto }
+}
+@media (max-width: 51.99rem) {
+  .device { position: sticky; top: 0; z-index: 3; background: linear-gradient(var(--room) 92%, transparent); padding: 1.25rem 0 1.75rem; margin: 0 -.5rem }
+  .phone { height: 56vh; height: 56svh; margin: 0 auto; border-width: 7px; border-radius: 28px }
+  .alive .story li { min-height: 52vh; min-height: 52svh; justify-content: flex-start; padding-top: 1rem }
+  .alive .story li:last-child { min-height: 34vh }
+}
 
-#makes { display: block; width: 100%; aspect-ratio: 1060 / 330; margin-top: 1.5rem }
-.captions { display: grid; grid-template-columns: 27fr 16fr 27fr 30fr; text-align: center; font-weight: 700; line-height: 1.25 }
-@media (max-width: 40rem) { .captions { font-size: .95rem } }
+.bench { display: grid; gap: 2rem; margin-top: 2rem; align-items: center }
+@media (min-width: 60rem) { .bench { grid-template-columns: 1fr 1.1fr; gap: 3.5rem } }
+.made { order: -1; min-width: 0 }
+@media (min-width: 60rem) { .made { order: 0 } }
+#cloth { display: block; width: 100%; aspect-ratio: 560 / 430 }
+@media (max-width: 59.99rem) {
+  .made { position: sticky; top: 0; z-index: 2; background: linear-gradient(var(--room) 94%, transparent); padding: .75rem 0 1rem }
+  #cloth { width: auto; height: 34vh; height: 34svh; max-width: 100%; margin: 0 auto }
+}
+#result { text-align: center; margin: .75rem auto 0; font-weight: 700; min-height: 3.2em }
+fieldset { border: 0; padding: 0; margin: 0 0 1.5rem; min-width: 0; display: flex; flex-wrap: wrap; gap: .6rem }
+legend { font: 700 1.25rem/1.2 Grandstander, sans-serif; margin-bottom: .75rem; padding: 0 }
+#lab label { position: relative; cursor: pointer }
+#lab input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer }
+#lab span { display: block; padding: .7rem 1.15rem; border-radius: 999px; background: var(--milk); border: 2px solid var(--thread); font-weight: 700; line-height: 1.2 }
+#lab span i { display: block; height: 1rem; border-radius: 6px; margin-bottom: .45rem; min-width: 7.5rem }
+#lab label:has(i) span { border-radius: 18px; padding: .7rem .9rem }
+#lab input:checked + span { background: var(--blush); color: var(--on-blush); border: 2px dashed var(--berry) }
+#lab input:focus-visible + span { outline: 3px solid var(--berry); outline-offset: 3px }
+#lab input:disabled + span { opacity: .4 }
+#lab input:disabled { cursor: default }
 .extra { display: grid; gap: .9rem 3rem; margin-top: 1.5rem }
 @media (min-width: 46rem) { .extra { grid-template-columns: 1fr 1fr } }
 .extra li { padding-left: 2rem; position: relative }
-.extra li::before { content: ""; position: absolute; left: 0; top: .42em; width: 1.05rem; height: 1.05rem; border-radius: 50%; background: var(--yarn, var(--berry)); border: 2px dashed color-mix(in srgb, var(--ink) 30%, transparent) }
-.extra li:nth-child(1) { --yarn: #2F5DA8 } .extra li:nth-child(2) { --yarn: #5F92C9 } .extra li:nth-child(3) { --yarn: #92BEDE } .extra li:nth-child(4) { --yarn: #C7DFDC }
-.extra li:nth-child(5) { --yarn: #FACF7F } .extra li:nth-child(6) { --yarn: #F4A25B } .extra li:nth-child(7) { --yarn: #E26B46 } .extra li:nth-child(8) { --yarn: #BF2F35 }
+.extra li:hover::before { transform: translateX(6px) rotate(200deg) }
+.extra li::before { transition: transform .5s; content: ""; position: absolute; left: 0; top: .42em; width: 1.05rem; height: 1.05rem; border-radius: 50%; background: var(--yarn, var(--berry)); border: 2px dashed color-mix(in srgb, var(--ink) 30%, transparent) }
 
 .steps { counter-reset: n; margin: 1.75rem 0; max-width: 44rem }
 .steps li { counter-increment: n; position: relative; padding: 0 0 1.75rem 4rem }
@@ -87,9 +126,12 @@ a.button:hover { background: color-mix(in srgb, var(--berry) 88%, var(--ink)) }
 details { border-bottom: 2px dashed var(--thread); max-width: 44rem }
 summary { cursor: pointer; font-weight: 700; font-size: 1.2rem; padding: 1rem 0 }
 .end { text-align: center }
+#herd { display: block; width: 100%; max-width: 34rem; height: 13rem; margin: 0 auto 1rem }
+.counting { margin-top: 2rem; min-height: 5.5rem }
+#counted { display: block; margin-top: .75rem; font-weight: 700 }
 .end p { margin-left: auto; margin-right: auto }
 footer { color: var(--soft); font-size: 1rem; padding-bottom: 4rem }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } * { transition: none !important } }
 .plain { padding-left: 0 }
 .plain main { max-width: 46rem; padding-top: 2.5rem; padding-bottom: 2rem }
 .plain h1 { font-size: clamp(2.25rem, 6vw, 3.25rem) }

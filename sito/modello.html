@@ -28,22 +28,16 @@ $redirect
 <p class="lead">$lead</p>
 $button
 </div>
-<div class="stage"><canvas id="sheep" aria-hidden="true"></canvas>$hero</div>
-</section>
-
-<section class="try">
-<div>
-<h2>$try_title</h2>
-<p>$try_text</p>
-<label for="degrees">$try_label</label>
-<input id="degrees" type="range" min="-8" max="39" value="17">
-<p class="answer" role="status"><span id="value"></span><strong id="colour"></strong></p>
-</div>
-<canvas id="ball" aria-hidden="true"></canvas>
+<figure class="view">
+<canvas id="window" role="img" aria-label="$window_alt"></canvas>
+<figcaption><i id="dot"></i><span><b id="date"></b><span id="what"></span></span><button id="play" type="button"></button></figcaption>
+<label for="day" class="hidden">$day_label</label><input id="day" type="range" min="0" max="364" value="30">
+</figure>
 </section>
 
 <section>
 <h2>$how_title</h2>
+<canvas id="roll" aria-hidden="true"></canvas>
 <ol class="how">
 $how
 </ol>
@@ -51,18 +45,31 @@ $how
 
 <section>
 <h2>$shots_title</h2>
-<ul class="shots" tabindex="0">
+<div id="story" class="story">
+<div class="device"><div id="phone" class="phone"><div id="screens"></div></div></div>
+<ol>
 $shots
-</ul>
+</ol>
+</div>
 </section>
 
-<section class="make">
+<section class="lab">
 <h2>$make_title</h2>
 <p>$make_text</p>
-<canvas id="makes" role="img" aria-label="$makes_alt"></canvas>
-<ul class="captions">
-$makes
-</ul>
+<div class="bench">
+<form name="lab" id="lab">
+<fieldset><legend>$lab_palette</legend>
+$palettes
+</fieldset>
+<fieldset><legend>$lab_model</legend>
+$models
+</fieldset>
+<fieldset><legend>$lab_pattern</legend>
+$patterns
+</fieldset>
+</form>
+<div class="made"><canvas id="cloth" role="img" aria-label="$makes_alt"></canvas><p id="result" role="status"></p></div>
+</div>
 </section>
 
 <section>
@@ -87,8 +94,10 @@ $faq
 </section>
 
 <section class="end">
+<canvas id="herd" aria-hidden="true"></canvas>
 <h2>$end_title</h2>
 $button
+<p class="counting"><button id="count" type="button">$count</button> <span id="counted" role="status"></span></p>
 </section>
 </main>
 <footer>
@@ -96,6 +105,7 @@ $button
 <p>$credits</p>
 </footer>
 <script type="application/json" id="data">$data</script>
+<script src="${base}lana.js"></script>
 <script src="${base}maglia.js"></script>
 </body>
 </html>
