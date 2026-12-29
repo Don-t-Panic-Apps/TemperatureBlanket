@@ -17,7 +17,7 @@ PRIVACY_IT = [
     ("Cancellare tutto", ["Elimina i lavori dall'app, oppure togli l'app dal telefono. Il backup di Google si cancella dalle impostazioni del telefono."]),
     ("Bambini", ["L'app non è pensata per i bambini e non raccoglie dati su di loro."]),
     ("Questo sito", ["Non usa cookie e non misura le visite. È ospitato da GitHub, che può registrare l'indirizzo internet di chi lo apre, come spiega nella <a href=\"https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement\">sua informativa</a>."]),
-    ("Domande", ["Scrivici all'indirizzo indicato nella pagina dell'app sul Play Store. Se qualcosa cambia, aggiorniamo questa pagina e la sua data."]),
+    ("Domande", ["Scrivici a <a href=\"mailto:giulio.rossetti@gmail.com?subject=Temperature%20Blanket\">giulio.rossetti@gmail.com</a>. Se qualcosa cambia, aggiorniamo questa pagina e la sua data."]),
 ]
 PRIVACY_EN = [
     ("", ["Updated on 29 December 2026. It covers the Android app Temperature Blanket, by Don't Panic Apps, and this website."]),
@@ -35,7 +35,7 @@ PRIVACY_EN = [
     ("Erasing everything", ["Delete your projects in the app, or remove the app from your phone. You can delete the Google backup in your phone's settings."]),
     ("Children", ["The app isn't aimed at children and doesn't collect data about them."]),
     ("This website", ["It uses no cookies and doesn't measure visits. It is hosted by GitHub, which may log the internet address of whoever opens it, as <a href=\"https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement\">its privacy statement</a> explains."]),
-    ("Questions", ["Write to us at the address shown on the app's page in the Play Store. If anything changes, we'll update this page and its date."]),
+    ("Questions", ["Write to us at <a href=\"mailto:giulio.rossetti@gmail.com?subject=Temperature%20Blanket\">giulio.rossetti@gmail.com</a>. If anything changes, we'll update this page and its date."]),
 ]
 
 IT = dict(
