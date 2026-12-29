@@ -98,9 +98,11 @@ data class CalendarView(
     private val byUnit = rows.associateBy { it.date }
 
     private fun week(unit: DateRange): DayView? {
-        val colored = unit.dates().map { date -> days[date]?.takeIf { it.band != null } ?: return null }.toList()
+        val colored = unit.dates().toList().map { date -> days[date]?.takeIf { it.band != null } ?: return null }
         val resolved = scale ?: return null
-        fun mean(pick: (DayView) -> Double?): Double? = colored.map { pick(it) ?: return null }.average()
+        fun mean(pick: (DayView) -> Double?): Double? {
+            return colored.map { pick(it) ?: return null }.average()
+        }
         val value = mean { it.value } ?: return null
         val band = resolved.bandOf(unit.end, value) ?: return null
         val bands = resolved.bandsOf(
@@ -419,7 +421,14 @@ class CalendarRepository(private val db: AppDatabase, private val clock: Clock =
         }
     }
 
-    /** Anni passati su cui si basa la stima dei giorni futuri. */
+    suspend fun markSeen(calendarId: Long) = weather.markSeen(calendarId)
+
+    suspend fun delete(calendarId: Long) = calendars.delete(calendarId)
+
+    suspend fun hasActive(): Boolean = calendars.activeIds().isNotEmpty()
+
+    companion object {
+        /** Anni passati su cui si basa la stima dei giorni futuri. */
         const val ESTIMATE_YEARS = 10
         private const val MIN_DAYS_IN_YEAR = 360
     }
