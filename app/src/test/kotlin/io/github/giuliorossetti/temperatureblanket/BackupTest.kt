@@ -6,6 +6,7 @@ import io.github.giuliorossetti.temperatureblanket.core.Aggregate
 import io.github.giuliorossetti.temperatureblanket.core.DateRange
 import io.github.giuliorossetti.temperatureblanket.core.Pattern
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
+import io.github.giuliorossetti.temperatureblanket.data.AppDatabase
 import io.github.giuliorossetti.temperatureblanket.data.Backup
 import io.github.giuliorossetti.temperatureblanket.data.BackupException
 import io.github.giuliorossetti.temperatureblanket.data.CalendarRepository
@@ -95,7 +96,7 @@ class BackupTest {
         fails(backup, "non sono uno zip".toByteArray())
         fails(backup, good.copyOf(good.size / 3))
         fails(backup, edited(good) { it.replace("\"SQUARES\"", "\"SPIRALE\"") })
-        fails(backup, edited(good) { it.replace("\"schema\":4", "\"schema\":99") })
+        fails(backup, edited(good) { it.replace("\"schema\":${AppDatabase.VERSION}", "\"schema\":99") })
         assertEquals(original, repository.observe(id).first())
         assertTrue(photos.file(photo) != null)
     }

@@ -256,7 +256,8 @@ object BlanketSizes {
         if (spec.model == Model.CUSTOM) return spec
         val ideal = targets.getValue(spec.model)[1]
         val units = unitsIn(days, spec)
-        val best = propose(units, spec).minByOrNull { abs(it.lengthCm - ideal.length) }
+        // A pari lunghezza decide la larghezza: un cappellino da adulto non diventa da bimbo.
+        val best = propose(units, spec).minWithOrNull(compareBy({ abs(it.lengthCm - ideal.length) }, { abs(it.widthCm - ideal.width) }))
             ?: return spec.copy(widthCm = ideal.width, rowsPerDay = rowsFor(ideal.length.toDouble(), units, spec))
         return spec.copy(widthCm = best.widthCm, rowsPerDay = best.rowsPerDay, squareCm = best.squareCm)
     }

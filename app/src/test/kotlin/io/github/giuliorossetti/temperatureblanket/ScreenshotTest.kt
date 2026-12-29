@@ -195,9 +195,9 @@ class ScreenshotTest {
         }
         compose.onNodeWithContentDescription("Indietro").performClick()
         waitForText("Tinte e negozi")
-        compose.onNodeWithText("Matrimoniale").performScrollTo().performClick()
+        compose.onNodeWithText("Letto singolo").performScrollTo().performClick()
         compose.waitUntil(10_000) {
-            runBlocking { container.repository.observe(id).first()!!.blanket.widthCm == 220 }
+            runBlocking { container.repository.observe(id).first()!!.blanket.widthCm == 150 }
         }
         compose.onNodeWithText("Condividi la lista della spesa").performScrollTo().assertIsEnabled()
     }

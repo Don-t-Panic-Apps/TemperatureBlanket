@@ -412,8 +412,10 @@ class CalendarRepository(private val db: AppDatabase, private val clock: Clock =
             scale.definition.colors.size, years, view.blanket,
         ) { year, end ->
             val unit = requireNotNull(view.unitAt(end))
-            // Una settimana a cavallo di capodanno comincia nell'anno storico precedente.
-            val same = unit.dates().map { days[YarnEstimator.sameDay(it, year - (end.year - it.year))] }.toList()
+            // Una settimana a cavallo di capodanno comincia nell'anno storico precedente, se c'è.
+            val same = unit.dates().toList().map {
+                days[YarnEstimator.sameDay(it, year - (end.year - it.year))] ?: days[YarnEstimator.sameDay(it, year)]
+            }
             fun mean(pick: (HistoryDayEntity) -> Double?): Double? {
                 return same.map { day -> day?.let(pick) ?: return null }.average()
             }

@@ -165,6 +165,7 @@ class YarnTest {
         assertEquals(BlanketSpec(30, 1, model = Model.SCARF), BlanketSizes.default(365, Model.SCARF))
         val hat = BlanketSizes.default(365, Model.HAT)
         assertEquals(Cadence.WEEK, hat.cadence)
+        assertEquals(50, hat.widthCm)
         assertEquals(22.0, hat.lengthCm(53), 0.5)
         assertEquals(Cadence.DAY, BlanketSizes.default(53, Model.HAT).cadence)
         assertTrue("un giro al giorno per un anno è troppo", BlanketSizes.propose(365, BlanketSpec(50, 1, model = Model.HAT)).isEmpty())
