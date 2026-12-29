@@ -64,7 +64,7 @@ class SyncWorkerTest {
 
         clock.advanceDays(1)
         work()
-        assertEquals("Lunedì 28 dicembre 2026, 8 gradi: tocca a una riga ghiaccio.", takeTexts().single())
+        assertEquals("Lunedì 28 dicembre 2026, 8 gradi: tocca a una riga carta da zucchero.", takeTexts().single())
 
         // Arriva il consolidato del 28: colore eventualmente rivisto, nessuna seconda notifica per quel giorno.
         clock.advanceDays(1)

@@ -19,13 +19,17 @@ App Android nativa per chi lavora a maglia o all'uncinetto una coperta delle tem
 
 ## Uso
 
-1. Tocca **Nuova coperta**, scegli località, periodo, aggregato e scala. L'app chiede il permesso di notifica; se lo neghi, i nuovi colori vengono segnalati al suo interno.
-2. I giorni passati si caricano a lotti, con avanzamento visibile. La scala percentile richiede prima lo storico: con vent'anni servono uno o due minuti.
-3. In **Coperta** trovi l'anteprima e la prossima riga da lavorare, in **Calendario** i mesi e i colori, in **Gomitoli** misure e filato.
-4. Tocca un giorno per vedere valore, fascia, statistiche, ore utilizzate, fonte e versione del dato, e per segnarlo come fatto.
-5. Dal menu puoi modificare la scala, cambiare aggregato, interrompere o riprendere gli aggiornamenti, eliminare la coperta. Interrompere conserva tutti i dati.
+1. Tocca **Nuova coperta** e rispondi a tre domande: quale posto, quale periodo, quali colori. L'app chiede il permesso di notifica; se lo neghi, i colori nuovi vengono segnalati al suo interno.
+2. In **Coperta** la pecorella indossa il colore della prossima riga. Quando l'hai lavorata tocca **Riga fatta!**. Sotto c'è la coperta sui ferri; **Immagina come sarà** la completa con i colori dell'anno scorso.
+3. In **Diario** ogni giorno è un pompon. Toccandolo trovi il colore, i gradi e la possibilità di segnare fatto tutto fino a lì.
+4. In **Cestino** trovi quanti gomitoli servono, le misure proposte e la lana in commercio più simile.
+5. Dal menu puoi cambiare i colori, mettere in pausa, eliminare la coperta. La pausa conserva tutto.
 
-Il colore non è mai l'unica informazione. Ogni cella riporta il numero della fascia; `~` indica un dato provvisorio, `…` l'attesa dei dati, `½` ore mancanti, `!` un errore e `✓` una riga fatta.
+I giorni passati si caricano a lotti. Con i colori scelti **Rispetto al solito** serve prima lo storico: con vent'anni ci vogliono uno o due minuti.
+
+**Il colore non è mai l'unica informazione.** Ogni pompon riporta i gradi, ogni colore ha un nome e la descrizione per gli screen reader dice tutto a parole. Il bordo imbastito indica un colore che può ancora cambiare, il solo tratteggio un giorno che deve arrivare, `…` l'attesa dei dati, `½` ore mancanti, `?` un errore, il cuore una riga fatta.
+
+**I dettagli tecnici** (fasce, percentili, statistiche, fonte, versione del dato, codice esadecimale) stanno nelle sezioni richiudibili **Per i curiosi** e **Regola i colori uno per uno**.
 
 ## Build
 
@@ -72,8 +76,8 @@ Si usano le temperature orarie del giorno civile della località.
 
 Ogni fascia comprende il limite inferiore ed esclude quello superiore.
 
-- **Soglie assolute**: `<0, 0–5, 5–10, 10–15, 15–20, 20–25, 25–30, 30–35, ≥35 °C`.
-- **Percentili locali**: `<10, 10–25, 25–40, 40–60, 60–75, 75–90, ≥90`, sugli ultimi 20 anni solari completi. Per ogni giorno dell'anno la distribuzione raccoglie, in ciascun anno, i giorni entro ±15 dalla stessa ricorrenza. La finestra usa date reali e attraversa il capodanno; negli anni comuni il 29 febbraio è centrato sul 28.
+- **In base ai gradi** (soglie assolute): `<0, 0–5, 5–10, 10–15, 15–20, 20–25, 25–30, 30–35, ≥35 °C`.
+- **Rispetto al solito** (percentili locali): `<10, 10–25, 25–40, 40–60, 60–75, 75–90, ≥90`, sugli ultimi 20 anni solari completi. Per ogni giorno dell'anno la distribuzione raccoglie, in ciascun anno, i giorni entro ±15 dalla stessa ricorrenza. La finestra usa date reali e attraversa il capodanno; negli anni comuni il 29 febbraio è centrato sul 28.
 
 Le fasce si possono aggiungere ai due estremi, dividere, togliere o generare tutte della stessa ampiezza. Cambiando il numero di fasce la palette si ridistribuisce, mentre i colori scelti a mano restano alle loro fasce.
 

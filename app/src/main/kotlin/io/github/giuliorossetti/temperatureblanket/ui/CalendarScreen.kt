@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -63,6 +64,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -503,12 +505,15 @@ private fun DayCell(
                 .semantics(mergeDescendants = true) { contentDescription = description },
         ) { ink ->
             Text(
-                date.dayOfMonth.toString(), color = ink, style = MaterialTheme.typography.labelLarge,
+                date.dayOfMonth.toString(), color = ink, style = MaterialTheme.typography.labelLarge.copy(lineHeight = 1.05.em),
                 textDecoration = if (isToday) TextDecoration.Underline else null,
             )
             // I gradi, o un segno, dicono la stessa cosa del colore a chi non lo distingue.
             val note = if (color != null && day.value != null) "${Math.round(day.value)}°".replace('-', '−') else state.symbol
-            if (note.isNotEmpty()) Text(note, color = ink, style = MaterialTheme.typography.labelSmall)
+            // Con caratteri enormi nel pompon sta solo il giorno: i gradi restano nella descrizione e nel dettaglio.
+            if (note.isNotEmpty() && LocalDensity.current.fontScale <= 1.5f) {
+                Text(note, color = ink, style = MaterialTheme.typography.labelSmall.copy(lineHeight = 1.05.em))
+            }
         }
         if (day?.marked == true) Heart(Modifier.align(Alignment.TopEnd))
     }
