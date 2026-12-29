@@ -12,7 +12,7 @@ import io.github.giuliorossetti.temperatureblanket.AppContainer
 
 /**
  * Pila di schermate salvabile: "home", "new/<visita>", "calendar/<id>", "scale/<id>/<visita>",
- * "shades/<id>".
+ * "shades/<id>", "work/<id>", "settings".
  * La visita distingue le aperture successive, che devono ripartire da un modulo pulito.
  */
 @Composable
@@ -50,11 +50,16 @@ fun BlanketApp(container: AppContainer, requestedCalendar: Long?, onRequestHandl
             )
             route.startsWith("calendar/") && id != null -> CalendarScreen(
                 container, id, onBack = ::back, onEditScale = { open("scale/$id/${System.nanoTime()}") },
-                onShades = { open("shades/$id") },
+                onShades = { open("shades/$id") }, onWork = { open("work/$id") },
             )
+            route == "settings" -> SettingsScreen(container, onBack = ::back)
+            route.startsWith("work/") && id != null -> WorkScreen(container, id, onBack = ::back)
             route.startsWith("shades/") && id != null -> ShadesScreen(container, id, onBack = ::back)
             route.startsWith("scale/") && id != null -> ScaleScreen(container, id, key = route, onBack = ::back)
-            else -> HomeScreen(container, onOpen = { open("calendar/$it") }, onNew = { open("new/${System.nanoTime()}") })
+            else -> HomeScreen(
+                container, onOpen = { open("calendar/$it") }, onNew = { open("new/${System.nanoTime()}") },
+                onSettings = { open("settings") },
+            )
         }
     }
 }

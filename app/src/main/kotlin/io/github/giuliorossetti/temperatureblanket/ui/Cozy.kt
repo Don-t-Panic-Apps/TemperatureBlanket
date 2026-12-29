@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,6 +62,9 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.giuliorossetti.temperatureblanket.R
 import kotlin.math.PI
@@ -91,6 +95,24 @@ fun BigButton(label: String, enabled: Boolean = true, onClick: () -> Unit) =
 fun SoftButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) =
     FilledTonalButton(onClick, modifier.heightIn(min = 48.dp), enabled = enabled) { Text(label) }
 
+/** Un numero piccolo che si cambia con due tocchi. */
+@Composable
+fun Stepper(value: Int, label: String, range: IntRange, onValue: (Int) -> Unit) = Row(
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+) {
+    val scheme = MaterialTheme.colorScheme
+    @Composable
+    fun step(symbol: String, name: String, next: Int) = Box(
+        Modifier.size(48.dp).clip(CircleShape)
+            .clickable(enabled = next in range, role = Role.Button) { onValue(next) }
+            .semantics { contentDescription = name }.padding(6.dp).clip(CircleShape).background(scheme.secondaryContainer),
+        contentAlignment = Alignment.Center,
+    ) { Text(symbol, style = MaterialTheme.typography.titleMedium, color = scheme.onSecondaryContainer) }
+    step("−", "Togli: $label", value - 1)
+    Text("$value", Modifier.widthIn(min = 24.dp), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+    step("+", "Aggiungi: $label", value + 1)
+}
+
 @Composable
 fun Pill(label: String, chosen: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
@@ -115,10 +137,11 @@ fun SoftField(
     isError: Boolean = false,
     hint: String? = null,
     keyboard: KeyboardOptions = KeyboardOptions.Default,
+    lines: Int = 1,
     actions: KeyboardActions = KeyboardActions.Default,
 ) = TextField(
     value, onValue, modifier,
-    label = { Text(label) }, singleLine = true, isError = isError,
+    label = { Text(label) }, singleLine = lines == 1, maxLines = lines, isError = isError,
     supportingText = hint?.let { { Text(it) } },
     keyboardOptions = keyboard, keyboardActions = actions,
     shape = RoundedCornerShape(20.dp),
@@ -210,7 +233,7 @@ private fun DrawScope.arc(x: Float, y: Float, r: Float, from: Float, sweep: Floa
 )
 
 /** Disegno su una tela di 100 × 100. */
-private fun DrawScope.sheep(scarf: Color) {
+internal fun DrawScope.sheep(scarf: Color) {
     oval(50f, 95f, 30f, 3.5f, ink.copy(alpha = 0.12f))
     oval(39f, 91f, 6f, 5f, fur)
     oval(61f, 91f, 6f, 5f, fur)

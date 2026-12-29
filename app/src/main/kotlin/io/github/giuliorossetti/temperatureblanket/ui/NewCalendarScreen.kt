@@ -71,6 +71,9 @@ import kotlinx.coroutines.launch
 private val EARLIEST = LocalDate.of(1950, 1, 2)
 private const val MAX_YEARS = 100L
 
+fun isPeriodValid(start: LocalDate, end: LocalDate): Boolean =
+    !end.isBefore(start) && !start.isBefore(EARLIEST) && !end.isAfter(start.plusYears(MAX_YEARS))
+
 class NewCalendarViewModel(private val container: AppContainer) : ViewModel() {
     val today: LocalDate = LocalDate.now(container.clock)
 
@@ -369,7 +372,7 @@ private fun PeriodCard(title: String, text: String, chosen: Boolean, onClick: ()
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PickDate(initial: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
+fun PickDate(initial: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
     val state = rememberDatePickerState(
         initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
         yearRange = EARLIEST.year..initial.year + 50,

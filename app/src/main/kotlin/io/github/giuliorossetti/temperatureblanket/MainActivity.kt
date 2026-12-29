@@ -11,7 +11,13 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import io.github.giuliorossetti.temperatureblanket.ui.BlanketApp
 import io.github.giuliorossetti.temperatureblanket.ui.BlanketTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+
+/** Sopravvive alla schermata: aggiorna il widget anche mentre l'activity si chiude. */
+private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
 class MainActivity : ComponentActivity() {
     private var requestedCalendar by mutableStateOf<Long?>(null)
@@ -32,6 +38,13 @@ class MainActivity : ComponentActivity() {
                 container.scheduler.catchUp()
             }
         }
+    }
+
+    /** Uscendo dall'app il widget riflette subito le righe appena fatte. */
+    override fun onStop() {
+        super.onStop()
+        val container = (application as BlanketApplication).container
+        background.launch { container.refreshWidget() }
     }
 
     override fun onNewIntent(intent: Intent) {

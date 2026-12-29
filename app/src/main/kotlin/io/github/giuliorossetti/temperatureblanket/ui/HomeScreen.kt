@@ -66,7 +66,7 @@ class HomeViewModel(repository: CalendarRepository) : ViewModel() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(container: AppContainer, onOpen: (Long) -> Unit, onNew: () -> Unit) {
+fun HomeScreen(container: AppContainer, onOpen: (Long) -> Unit, onNew: () -> Unit, onSettings: () -> Unit) {
     val model = viewModel { HomeViewModel(container.repository) }
     val calendars by model.calendars.collectAsStateWithLifecycle()
     var showInfo by rememberSaveable { mutableStateOf(false) }
@@ -75,7 +75,10 @@ fun HomeScreen(container: AppContainer, onOpen: (Long) -> Unit, onNew: () -> Uni
         topBar = {
             TopAppBar(
                 title = { Text("Le mie coperte", style = MaterialTheme.typography.headlineSmall) },
-                actions = { ActionIcon(R.drawable.ic_info, "Fonti e licenze") { showInfo = true } },
+                actions = {
+                    ActionIcon(R.drawable.ic_button, "Impostazioni", onClick = onSettings)
+                    ActionIcon(R.drawable.ic_info, "Fonti e licenze") { showInfo = true }
+                },
             )
         },
         floatingActionButton = {
@@ -120,7 +123,7 @@ private fun EmptyHome(modifier: Modifier) {
 @Composable
 private fun Greeting(list: List<CalendarView>) {
     val todo = list.sumOf { view -> view.rows.count { !it.marked } }
-    val scarf = list.firstNotNullOfOrNull { it.nextRow?.color ?: it.rows.lastOrNull()?.color }?.let(::Color)
+    val scarf = list.firstNotNullOfOrNull { (it.nextRow ?: it.rows.lastOrNull())?.colors?.lastOrNull() }?.let(::Color)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Sheep(scarf ?: MaterialTheme.colorScheme.primary, Modifier.width(112.dp))
         Column {
@@ -139,7 +142,13 @@ private fun Greeting(list: List<CalendarView>) {
 /** Una coperta sullo scaffale: la stoffa è la scheda, senza altri contenitori. */
 @Composable
 private fun ShelfBlanket(view: CalendarView, onClick: () -> Unit) {
-    val done = remember(view) { view.calendar.period.dates().map { view.days[it]?.color }.toList() }
+    val done = remember(view) { 
+        val strands = view.blanket.pattern.strands
+        view.calendar.period.dates().flatMap { date ->
+            val colors = view.days[date]?.colors.orEmpty()
+            List(strands) { colors.getOrNull(it) }
+        }.toList()
+    }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(2.dp),

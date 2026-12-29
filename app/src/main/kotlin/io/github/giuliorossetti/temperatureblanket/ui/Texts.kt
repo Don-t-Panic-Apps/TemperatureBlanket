@@ -2,15 +2,19 @@ package io.github.giuliorossetti.temperatureblanket.ui
 
 import io.github.giuliorossetti.temperatureblanket.core.AcquisitionStatus
 import io.github.giuliorossetti.temperatureblanket.core.Aggregate
+import io.github.giuliorossetti.temperatureblanket.core.BlanketSpec
 import io.github.giuliorossetti.temperatureblanket.core.LocalDays
+import io.github.giuliorossetti.temperatureblanket.core.Pattern
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
 import io.github.giuliorossetti.temperatureblanket.core.ScaleType
 import io.github.giuliorossetti.temperatureblanket.core.UpdatePolicy
+import io.github.giuliorossetti.temperatureblanket.core.WorkRun
 import io.github.giuliorossetti.temperatureblanket.data.CalendarView
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -47,6 +51,7 @@ object Texts {
     private val shortDateFormat = DateTimeFormatter.ofPattern("EEE d MMM", italian)
     private val dayMonthFormat = DateTimeFormatter.ofPattern("d MMMM", italian)
     private val monthFormat = DateTimeFormatter.ofPattern("LLLL yyyy", italian)
+    private val clockFormat = DateTimeFormatter.ofPattern("HH:mm", italian)
     private val timeFormat = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", italian)
 
     val weekdays = listOf("lun", "mar", "mer", "gio", "ven", "sab", "dom")
@@ -94,6 +99,24 @@ object Texts {
             else -> "da ${format(limits[index - 1])} a ${format(limits[index])} gradi"
         }
     }
+
+    /** Quanto lavoro sono questi giorni, nell'unità del disegno scelto. */
+    fun pieces(spec: BlanketSpec, days: Int): String {
+        if (spec.pattern == Pattern.SQUARES) return if (days == 1) "un quadrato" else "$days quadrati"
+        val rows = days * spec.rowsPerDay
+        return if (rows == 1) "una riga" else "$rows righe"
+    }
+
+    /** "3 righe di burro", oppure "una riga di burro e una riga di miele". */
+    fun work(spec: BlanketSpec, names: List<String>, run: WorkRun): String {
+        if (run.bands.size == 1) return "${pieces(spec, run.dates.size)} di ${names[run.bands.single()]}"
+        val day = run.bands.joinToString(" e ") { "${pieces(spec, 1)} di ${names[it]}" }
+        return if (run.dates.size == 1) day else "$day, per ${run.dates.size} volte"
+    }
+
+    fun done(spec: BlanketSpec): String = if (spec.pattern == Pattern.SQUARES) "Quadrato fatto!" else "Riga fatta!"
+
+    fun time(time: LocalTime): String = clockFormat.format(time)
 
     fun capitalize(text: String): String = capitalized(text)
 

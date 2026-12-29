@@ -11,10 +11,13 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import io.github.giuliorossetti.temperatureblanket.api.WeatherException
 import io.github.giuliorossetti.temperatureblanket.core.Aggregate
 import io.github.giuliorossetti.temperatureblanket.core.DateRange
+import io.github.giuliorossetti.temperatureblanket.core.Reminder
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
+import io.github.giuliorossetti.temperatureblanket.sync.ReminderWorker
 import io.github.giuliorossetti.temperatureblanket.sync.SyncWorker
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -90,5 +93,23 @@ class SyncWorkerTest {
         assertEquals(Result.retry(), work())
         api.failure = WeatherException("Richiesta rifiutata.", transient = false)
         assertEquals(Result.success(), work())
+    }
+
+    @Test
+    fun `il promemoria invita solo se c'e qualcosa da fare`() = runBlocking {
+        suspend fun remind() = TestListenableWorkerBuilder<ReminderWorker>(app).build().doWork()
+        val id = create()
+        work()
+        takeTexts()
+        remind()
+        assertEquals("spento non disturba", emptyList<String>(), takeTexts())
+
+        app.container.reminders.current = Reminder(true, LocalTime.of(21, 0), null)
+        remind()
+        assertEquals("Quando hai voglia ci sono 27 righe di carta da zucchero.", takeTexts().single())
+
+        app.container.repository.markThrough(id, LocalDate.of(2026, 12, 27))
+        remind()
+        assertEquals("in pari non disturba", emptyList<String>(), takeTexts())
     }
 }

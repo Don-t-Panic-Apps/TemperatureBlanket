@@ -307,6 +307,10 @@ class CalendarRepository(private val db: AppDatabase, private val clock: Clock =
         }
     }
 
+    suspend fun setMarked(calendarId: Long, dates: List<LocalDate>, marked: Boolean) = db.withTransaction {
+        dates.forEach { setMarked(calendarId, it, marked) }
+    }
+
     /** Segna fatte tutte le righe colorate fino al giorno indicato, compreso. */
     suspend fun markThrough(calendarId: Long, date: LocalDate) {
         val start = calendars.calendar(calendarId)?.startDate ?: return
@@ -326,6 +330,14 @@ class CalendarRepository(private val db: AppDatabase, private val clock: Clock =
     suspend fun setMemory(calendarId: Long, date: LocalDate, note: String, photo: String?) =
         if (note.isBlank() && photo == null) calendars.deleteMemory(calendarId, date)
         else calendars.upsertMemory(DayMemoryEntity(calendarId, date, note, photo))
+
+    suspend fun setNote(calendarId: Long, date: LocalDate, note: String) = db.withTransaction {
+        setMemory(calendarId, date, note, calendars.memory(calendarId, date)?.photo)
+    }
+
+    suspend fun setPhoto(calendarId: Long, date: LocalDate, photo: String?) = db.withTransaction {
+        setMemory(calendarId, date, calendars.memory(calendarId, date)?.note.orEmpty(), photo)
+    }
 
     suspend fun photos(): Set<String> = calendars.photos().toSet()
 

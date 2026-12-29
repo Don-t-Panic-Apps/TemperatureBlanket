@@ -1,5 +1,6 @@
 package io.github.giuliorossetti.temperatureblanket.ui
 
+import android.net.Uri
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -52,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -64,8 +66,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -73,6 +75,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.giuliorossetti.temperatureblanket.AppContainer
 import io.github.giuliorossetti.temperatureblanket.R
 import io.github.giuliorossetti.temperatureblanket.core.Aggregate
+import io.github.giuliorossetti.temperatureblanket.core.DateRange
 import io.github.giuliorossetti.temperatureblanket.core.LineMatch
 import io.github.giuliorossetti.temperatureblanket.core.Palette
 import io.github.giuliorossetti.temperatureblanket.core.ScaleType
@@ -81,6 +84,7 @@ import io.github.giuliorossetti.temperatureblanket.core.YarnEstimate
 import io.github.giuliorossetti.temperatureblanket.core.YarnWeight
 import io.github.giuliorossetti.temperatureblanket.data.CalendarView
 import io.github.giuliorossetti.temperatureblanket.data.Monitoring
+import io.github.giuliorossetti.temperatureblanket.data.PhotoStore
 import io.github.giuliorossetti.temperatureblanket.data.ResolvedScale
 import io.github.giuliorossetti.temperatureblanket.data.YarnShadeEntity
 import io.github.giuliorossetti.temperatureblanket.sync.SyncProgress
@@ -92,6 +96,8 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -176,6 +182,61 @@ class CalendarViewModel(private val container: AppContainer, private val id: Lon
         viewModelScope.launch { repository.setAggregate(id, aggregate) }
     }
 
+    val photos = container.photos
+    private val noteJobs = HashMap<LocalDate, Job>()
+
+    /** Aspetta che si smetta di scrivere, per non salvare a ogni lettera. */
+    fun setNote(date: LocalDate, note: String) {
+        noteJobs.remove(date)?.cancel()
+        noteJobs[date] = viewModelScope.launch {
+            delay(300)
+            repository.setNote(id, date, note)
+        }
+    }
+
+    fun addPhoto(date: LocalDate, uri: Uri) {
+        viewModelScope.launch {
+            val name = photos.add(uri) ?: return@launch
+            repository.setPhoto(id, date, name)
+            photos.prune(repository.photos())
+        }
+    }
+
+    fun removePhoto(date: LocalDate) {
+        viewModelScope.launch {
+            repository.setPhoto(id, date, null)
+            photos.prune(repository.photos())
+        }
+    }
+
+    fun setStash(color: Int, balls: Int) {
+        viewModelScope.launch { repository.setStash(id, color, balls) }
+    }
+
+    fun setPeriod(period: DateRange) {
+        viewModelScope.launch {
+            repository.setPeriod(id, period)
+            container.scheduler.ensurePeriodic()
+            container.scheduler.syncNow(id, force = false)
+        }
+    }
+
+    fun shareImage() {
+        val shown = view.value ?: return
+        viewModelScope.launch { container.exporter.share(container.exporter.image(shown), "image/png", "La mia coperta") }
+    }
+
+    fun sharePattern() {
+        val shown = view.value?.takeIf { it.scale != null } ?: return
+        viewModelScope.launch {
+            container.exporter.share(container.exporter.pattern(shown, yarn.value), "application/pdf", "Lo schema della coperta")
+        }
+    }
+
+    fun setMarked(dates: List<LocalDate>, marked: Boolean) {
+        viewModelScope.launch { repository.setMarked(id, dates, marked) }
+    }
+
     fun setMarked(date: LocalDate, marked: Boolean) {
         viewModelScope.launch { repository.setMarked(id, date, marked) }
     }
@@ -201,6 +262,7 @@ class CalendarViewModel(private val container: AppContainer, private val id: Lon
         viewModelScope.launch {
             container.scheduler.cancel(id)
             repository.delete(id)
+            photos.prune(repository.photos())
             if (!repository.hasActive()) container.scheduler.cancelPeriodic()
             onDeleted()
         }
@@ -214,7 +276,7 @@ private enum class Tab(val label: String, @DrawableRes val icon: Int) {
 }
 
 @Composable
-fun CalendarScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit, onEditScale: () -> Unit, onShades: () -> Unit) {
+fun CalendarScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit, onEditScale: () -> Unit, onShades: () -> Unit, onWork: () -> Unit) {
     val model = viewModel(key = "calendar-$calendarId") { CalendarViewModel(container, calendarId) }
     val current by model.view.collectAsStateWithLifecycle()
     val sync by model.sync.collectAsStateWithLifecycle()
@@ -224,6 +286,7 @@ fun CalendarScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit
     var tab by rememberSaveable { mutableStateOf(Tab.BLANKET) }
     var selected by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var changingDates by rememberSaveable { mutableStateOf(false) }
     var showUpdates by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(current?.calendar?.id) { current?.let { if (model.form == null) model.form = BlanketForm(it.blanket) } }
 
@@ -232,6 +295,7 @@ fun CalendarScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit
             BackBar(current?.calendar?.name.orEmpty(), onBack) {
                 CalendarMenu(
                     current?.calendar?.monitoring, model::refresh, { showUpdates = true }, model::setMonitoring, onEditScale,
+                    model::shareImage, model::sharePattern, { changingDates = true },
                 ) { confirmDelete = true }
             }
         },
@@ -257,14 +321,14 @@ fun CalendarScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit
                                 SoftButton("Fammi vedere", onClick = onEditScale)
                             }
                         }
-                        BlanketTab(view, yarn, model::prepareEstimate, model::setMarked) { selected = it }
+                        BlanketTab(view, yarn, model::prepareEstimate, model::setMarked, { selected = it }, onWork)
                     }
                     Tab.CALENDAR -> {
-                        Month(view, now) { selected = it }
+                        Month(view, now, model.photos) { selected = it }
                         Tucked("Come si legge") { Symbols() }
                     }
                     Tab.YARN -> model.form?.let {
-                        YarnTab(view, it, yarn, progress, model::updateForm, model::prepareEstimate, onShades)
+                        YarnTab(view, it, yarn, progress, model::updateForm, model::setStash, model::prepareEstimate, onShades)
                     }
                 }
             }
@@ -272,7 +336,14 @@ fun CalendarScreen(container: AppContainer, calendarId: Long, onBack: () -> Unit
         selected?.let { date ->
             DayDetail(
                 view, date, now, onMark = { model.setMarked(date, it) }, onMarkThrough = { model.markThrough(date) },
+                memory = { MemoryEditor(date, view.memories[date], model) },
             ) { selected = null }
+        }
+        if (changingDates) {
+            PeriodDialog(view.calendar.period, onDismiss = { changingDates = false }) {
+                changingDates = false
+                model.setPeriod(it)
+            }
         }
         if (showUpdates) {
             UpdatesSheet(view, sync, progress, container.notifier.isAllowed(), model::setAggregate) { showUpdates = false }
@@ -356,6 +427,9 @@ private fun CalendarMenu(
     onUpdates: () -> Unit,
     onMonitoring: (Boolean) -> Unit,
     onEditScale: () -> Unit,
+    onShareImage: () -> Unit,
+    onSharePattern: () -> Unit,
+    onDates: () -> Unit,
     onDelete: () -> Unit,
 ) = Box {
     var open by remember { mutableStateOf(false) }
@@ -370,6 +444,9 @@ private fun CalendarMenu(
             },
         )
         entry("Cambia i colori", onEditScale)
+        entry("Cambia le date", onDates)
+        entry("Condividi la coperta", onShareImage)
+        entry("Stampa lo schema", onSharePattern)
         entry("Guarda il meteo adesso", onRefresh)
         entry("Per i curiosi", onUpdates)
         when (monitoring) {
@@ -419,7 +496,7 @@ private fun StatusPanel(view: CalendarView, sync: SyncState, progress: SyncProgr
 }
 
 @Composable
-private fun Month(view: CalendarView, now: Instant, onSelect: (LocalDate) -> Unit) {
+private fun Month(view: CalendarView, now: Instant, photos: PhotoStore, onSelect: (LocalDate) -> Unit) {
     val first = YearMonth.from(view.calendar.startDate)
     val last = YearMonth.from(view.calendar.endDate)
     val today = now.atZone(view.location.zone).toLocalDate()
@@ -453,6 +530,7 @@ private fun Month(view: CalendarView, now: Instant, onSelect: (LocalDate) -> Uni
         HorizontalPager(pager, verticalAlignment = Alignment.Top) { page ->
             MonthGrid(first.plusMonths(page.toLong()), view, today, now, onSelect)
         }
+        MonthMemories(view, month, photos, onSelect)
         val reference = if (YearMonth.from(today) == month) today else month.atDay(15)
         view.scale?.let { Legend(it, reference) }
     }
@@ -490,17 +568,18 @@ private fun DayCell(
     onClick: () -> Unit,
 ) {
     val day = view.days[date]
-    val color = day?.color?.takeIf { state == DayState.PROVISIONAL || state == DayState.CONSOLIDATED }
+    val colors = day?.colors?.takeIf { state == DayState.PROVISIONAL || state == DayState.CONSOLIDATED }.orEmpty()
     val description = buildString {
         append(Texts.longDate(date)).append(". ").append(state.label)
-        if (color != null && day.value != null && day.band != null && view.scale != null) {
-            append(". ").append(Texts.degrees(day.value)).append(", ").append(view.scale.names[day.band])
+        if (colors.isNotEmpty() && day?.value != null && view.scale != null) {
+            append(". ").append(Texts.degrees(day.value)).append(", ").append(day.bands.joinToString(" e ") { view.scale.names[it] })
         }
         if (day?.marked == true) append(". Riga fatta")
+        if (date in view.memories) append(". C'è un ricordo")
     }
     Box(modifier, contentAlignment = Alignment.Center) {
         Pompon(
-            state, color,
+            state, colors,
             Modifier.fillMaxWidth().aspectRatio(1f)
                 .then(if (state == DayState.OUTSIDE) Modifier else Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onClick))
                 .semantics(mergeDescendants = true) { contentDescription = description },
@@ -510,17 +589,25 @@ private fun DayCell(
                 textDecoration = if (isToday) TextDecoration.Underline else null,
             )
             // I gradi, o un segno, dicono la stessa cosa del colore a chi non lo distingue.
-            val note = if (color != null && day.value != null) "${Math.round(day.value)}°".replace('-', '−') else state.symbol
+            val note = if (colors.isNotEmpty() && day?.value != null) "${Math.round(day.value)}°".replace('-', '−') else state.symbol
             if (note.isNotEmpty()) Text(note, color = ink, style = MaterialTheme.typography.labelSmall)
         }
         if (day?.marked == true) Heart(Modifier.align(Alignment.TopEnd))
+        if (date in view.memories) {
+            Box(
+                Modifier.align(Alignment.BottomEnd).size(14.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface)
+                    .padding(2.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiary),
+            )
+        }
     }
 }
 
 /** Un giorno come pompon: pieno se definitivo, imbastito se può cambiare, solo tratteggiato se deve arrivare. */
 @Composable
-private fun Pompon(state: DayState, color: Int?, modifier: Modifier, content: @Composable ColumnScope.(Color) -> Unit) {
+private fun Pompon(state: DayState, colors: List<Int>, modifier: Modifier, content: @Composable ColumnScope.(Color) -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    // Con minima e massima il pompon è metà e metà; il testo si legge sul colore più in vista, il secondo.
+    val color = colors.lastOrNull()
     val background = when {
         color != null -> Color(color)
         state == DayState.OUTSIDE || state == DayState.FUTURE -> Color.Transparent
@@ -538,6 +625,7 @@ private fun Pompon(state: DayState, color: Int?, modifier: Modifier, content: @C
     }
     Column(
         modifier.clip(CircleShape).background(background)
+            .drawBehind { if (colors.size > 1) drawRect(Color(colors.first()), Offset(0f, size.height * 0.78f)) }
             .then(if (color != null) Modifier.knitted(11.dp, 0.5f) else Modifier)
             .drawBehind {
                 drawCircle(
@@ -597,21 +685,59 @@ fun scaleOrigin(scale: ResolvedScale): String {
 private fun Symbols() {
     val sample = Palette.coldToWarm(7)[1]
     listOf(
-        Triple(DayState.CONSOLIDATED, sample, "Colore definitivo, con i gradi del giorno"),
-        Triple(DayState.PROVISIONAL, sample, "Imbastito: può ancora cambiare un pochino"),
-        Triple(DayState.FUTURE, null, "Deve ancora arrivare"),
-        Triple(DayState.PENDING, null, "Aspetto le temperature"),
-        Triple(DayState.INCOMPLETE, null, "Mancano alcune ore"),
-        Triple(DayState.ERROR, null, "Temperatura non arrivata, ci riprovo"),
-    ).forEach { (state, color, label) ->
+        Triple(DayState.CONSOLIDATED, listOf(sample), "Colore definitivo, con i gradi del giorno"),
+        Triple(DayState.PROVISIONAL, listOf(sample), "Imbastito: può ancora cambiare un pochino"),
+        Triple(DayState.FUTURE, emptyList(), "Deve ancora arrivare"),
+        Triple(DayState.PENDING, emptyList(), "Aspetto le temperature"),
+        Triple(DayState.INCOMPLETE, emptyList(), "Mancano alcune ore"),
+        Triple(DayState.ERROR, emptyList(), "Temperatura non arrivata, ci riprovo"),
+    ).forEach { (state, colors, label) ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Pompon(state, color, Modifier.size(40.dp)) { if (state.symbol.isNotEmpty()) Text(state.symbol, color = it) }
+            Pompon(state, colors, Modifier.size(40.dp)) { if (state.symbol.isNotEmpty()) Text(state.symbol, color = it) }
             Text(label)
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { Heart() }
         Text("Riga fatta")
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiary))
+        }
+        Text("C'è un ricordo")
+    }
+}
+
+/** Le date nuove valgono solo dopo la conferma; ciò che resta fuori si mette da parte. */
+@Composable
+private fun PeriodDialog(period: DateRange, onDismiss: () -> Unit, onChange: (DateRange) -> Unit) {
+    var start by rememberSaveable { mutableStateOf(period.start) }
+    var end by rememberSaveable { mutableStateOf(period.end) }
+    var picking by remember { mutableStateOf<String?>(null) }
+    val valid = isPeriodValid(start, end)
+    when (picking) {
+        "start" -> PickDate(start, { start = it }) { picking = null }
+        "end" -> PickDate(end, { end = it }) { picking = null }
+        else -> AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("Cambia le date") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SoftButton("Dal ${Texts.date(start)}", Modifier.fillMaxWidth()) { picking = "start" }
+                    SoftButton("Al ${Texts.date(end)}", Modifier.fillMaxWidth()) { picking = "end" }
+                    Text(
+                        when {
+                            !valid -> "Queste date non vanno bene: la fine deve venire dopo l'inizio, dal 1950 in poi."
+                            start > period.start || end < period.end -> "I giorni che restano fuori li metto da parte: se torni alle date di prima li ritrovi, righe fatte comprese."
+                            else -> "I giorni nuovi già passati prendono subito il loro colore."
+                        },
+                    )
+                }
+            },
+            confirmButton = { TextButton({ onChange(DateRange(start, end)) }, enabled = valid) { Text("Cambia") } },
+            dismissButton = { TextButton(onDismiss) { Text("Annulla") } },
+        )
     }
 }
 

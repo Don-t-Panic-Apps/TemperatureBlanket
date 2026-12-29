@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="photos/" />
+    </cloud-backup>
+    <!-- Nel passaggio diretto fra telefoni non ci sono limiti: si trasferisce tutto. -->
+    <device-transfer />
+</data-extraction-rules>

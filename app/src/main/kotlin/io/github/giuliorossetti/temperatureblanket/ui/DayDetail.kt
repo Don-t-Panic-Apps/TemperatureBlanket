@@ -37,6 +37,7 @@ fun DayDetail(
     now: Instant,
     onMark: (Boolean) -> Unit,
     onMarkThrough: () -> Unit,
+    memory: @Composable () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheet = rememberBottomSheetState(
@@ -44,7 +45,7 @@ fun DayDetail(
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
     ModalBottomSheet(onDismiss, sheetState = sheet) {
-        DayDetailContent(view, date, now, onMark, onMarkThrough)
+        DayDetailContent(view, date, now, onMark, onMarkThrough, memory)
     }
 }
 
@@ -55,6 +56,7 @@ fun DayDetailContent(
     now: Instant,
     onMark: (Boolean) -> Unit,
     onMarkThrough: () -> Unit,
+    memory: @Composable () -> Unit = {},
 ) {
     val state = view.stateOf(date, now)
     val day = view.days[date]
@@ -72,6 +74,7 @@ fun DayDetailContent(
         if (day?.band != null && view.rows.any { it.date < date && !it.marked }) {
             SoftButton("Fatte tutte fino a qui", Modifier.fillMaxWidth(), onClick = onMarkThrough)
         }
+        memory()
         if (day?.statistics != null) Tucked("Per i curiosi") { Facts(view, day) }
     }
 }
@@ -81,14 +84,15 @@ private fun BandHeader(view: CalendarView, day: DayView, band: Int, value: Doubl
     val scale = view.scale ?: return
     val color = scale.definition.colors[band]
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        YarnBall(color, "", Modifier.size(104.dp))
+        if (day.colors.size > 1) Column { day.colors.forEach { YarnBall(it, "", Modifier.size(60.dp)) } }
+        else YarnBall(color, "", Modifier.size(104.dp))
         Column {
-            Text(Texts.capitalize(scale.names[band]), style = MaterialTheme.typography.headlineMedium)
+            Text(Texts.capitalize(day.bands.joinToString(" e ") { scale.names[it] }), style = MaterialTheme.typography.headlineMedium)
             Text(
                 if (scale.definition.type == ScaleType.SEASONAL_PERCENTILE) "${Texts.degrees(value)}, ${Texts.warmth(scale.definition, band)}"
                 else Texts.degrees(value),
             )
-            view.shades[color]?.let { Muted("${it.lineName}, ${it.shade}") }
+            day.colors.forEach { strand -> view.shades[strand]?.let { Muted("${it.lineName}, ${it.shade}") } }
         }
     }
 }

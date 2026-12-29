@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
 import io.github.giuliorossetti.temperatureblanket.MainActivity
 import io.github.giuliorossetti.temperatureblanket.R
 import io.github.giuliorossetti.temperatureblanket.data.CalendarRepository
+import io.github.giuliorossetti.temperatureblanket.data.CalendarView
 import io.github.giuliorossetti.temperatureblanket.ui.Texts
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
@@ -29,7 +30,6 @@ class Notifier(private val context: Context, private val repository: CalendarRep
     }
 
     /** Una sola notifica per gruppo di giorni; senza permesso resta l'avviso dentro l'app. */
-    @SuppressLint("MissingPermission")
     suspend fun notifyColored(calendarId: Long, dates: List<LocalDate>) {
         if (dates.isEmpty() || !isAllowed()) return
         val view = repository.observe(calendarId).first() ?: return
@@ -39,31 +39,48 @@ class Notifier(private val context: Context, private val repository: CalendarRep
                 "${Texts.longDate(single.date)}, ${Texts.degrees(single.value)}: tocca a una riga ${view.scale.names[single.band]}."
             else -> "${dates.size} colori nuovi, dal ${Texts.date(dates.first())} al ${Texts.date(dates.last())}. Con calma, un punto alla volta."
         }
-        createChannel()
+        post(calendarId, CHANNEL, "Colori nuovi", calendarId.toInt(), view.calendar.name, text)
+    }
+
+    /** Un invito, mai un rimprovero. */
+    fun remind(view: CalendarView) {
+        val run = view.todo.firstOrNull() ?: return
+        val names = view.scale?.names ?: return
+        val text = run {
+            val work = Texts.work(view.blanket, names, run)
+            if (work.startsWith("un")) "Quando hai voglia c'è $work." else "Quando hai voglia ci sono $work."
+        }
+        post(view.calendar.id, REMINDERS, "Promemoria", REMINDER_ID, "Un po' di tempo per ${view.calendar.name}?", text)
+    }
+
+    @SuppressLint("MissingPermission") // isAllowed controlla il permesso.
+    private fun post(calendarId: Long, channel: String, channelName: String, id: Int, title: String, text: String) {
+        if (!isAllowed()) return
+        context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(channel, channelName, NotificationManager.IMPORTANCE_DEFAULT),
+        )
         val open = Intent(context, MainActivity::class.java)
             .putExtra(MainActivity.EXTRA_CALENDAR_ID, calendarId)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pending = PendingIntent.getActivity(
             context, calendarId.toInt(), open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val notification = NotificationCompat.Builder(context, CHANNEL)
+        val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(view.calendar.name)
+            .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(pending)
             .setAutoCancel(true)
             .build()
-        NotificationManagerCompat.from(context).notify(calendarId.toInt(), notification)
-    }
-
-    private fun createChannel() {
-        context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Colori nuovi", NotificationManager.IMPORTANCE_DEFAULT),
-        )
+        NotificationManagerCompat.from(context).notify(id, notification)
     }
 
     private companion object {
         const val CHANNEL = "colored-days"
+        const val REMINDERS = "reminders"
+
+        /** Fuori dagli identificatori dei calendari, che partono da 1. */
+        const val REMINDER_ID = -1
     }
 }

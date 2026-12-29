@@ -1,0 +1,218 @@
+package io.github.giuliorossetti.temperatureblanket.ui
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.core.content.FileProvider
+import androidx.core.content.res.ResourcesCompat
+import io.github.giuliorossetti.temperatureblanket.R
+import io.github.giuliorossetti.temperatureblanket.core.Palette
+import io.github.giuliorossetti.temperatureblanket.core.Pattern
+import io.github.giuliorossetti.temperatureblanket.core.WorkRun
+import io.github.giuliorossetti.temperatureblanket.core.YarnEstimate
+import io.github.giuliorossetti.temperatureblanket.data.CalendarView
+import java.io.File
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** Disegna fuori dallo schermo, con gli stessi pennelli dell'interfaccia. */
+fun drawBitmap(width: Int, height: Int, block: DrawScope.() -> Unit): Bitmap {
+    val image = ImageBitmap(width, height)
+    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), Size(width.toFloat(), height.toFloat()), block)
+    return image.asAndroidBitmap()
+}
+
+fun sheepBitmap(side: Int, scarf: Int): Bitmap = drawBitmap(side, side) { scale(side / 100f, Offset.Zero) { sheep(Color(scarf)) } }
+
+/** Immagine da condividere e schema da stampare. I file stanno nella cache e si sostituiscono ogni volta. */
+class Exporter(private val context: Context) {
+    private val lettering: Typeface get() = requireNotNull(ResourcesCompat.getFont(context, R.font.grandstander_700))
+    private val body: Typeface get() = requireNotNull(ResourcesCompat.getFont(context, R.font.nunito_600))
+
+    suspend fun image(view: CalendarView): File = withContext(Dispatchers.Default) {
+        val bitmap = drawBitmap(WIDTH, HEIGHT) {
+            drawRect(Color(PAPER))
+            val done = view.calendar.period.dates().map { view.days[it]?.colors?.ifEmpty { null } }.toList()
+            val ratio = BlanketPainter.ratio(view.blanket, done.size)
+            val box = Rect(110f, 90f, WIDTH - 110f, 1090f)
+            val width = min(box.width, box.height * ratio)
+            val height = width / ratio
+            val area = Rect(Offset(box.center.x - width / 2, box.bottom - height), Size(width, height))
+            BlanketPainter(area, 2.6f, done, emptyList(), view.blanket, BlanketTints(Color(WOOL), Color(BERRY))).draw(this)
+            val canvas = drawContext.canvas.nativeCanvas
+            canvas.drawText(fit(view.calendar.name, paint(lettering, 64f), 760f), 80f, 1196f, paint(lettering, 64f))
+            canvas.drawText(
+                "Dal ${Texts.date(view.calendar.startDate)} al ${Texts.date(view.calendar.endDate)}", 80f, 1252f, paint(body, 36f, MUTED),
+            )
+            val scarf = view.rows.lastOrNull()?.colors?.lastOrNull() ?: BERRY
+            translate(WIDTH - 250f, HEIGHT - 240f) { scale(2.1f, Offset.Zero) { sheep(Color(scarf)) } }
+        }
+        withContext(Dispatchers.IO) {
+            target("coperta.png").apply { outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        }
+    }
+
+    /** Schema in A4: i colori con i loro codici, poi le righe raggruppate, da spuntare a matita. */
+    suspend fun pattern(view: CalendarView, yarn: YarnEstimate?): File = withContext(Dispatchers.IO) {
+        val scale = requireNotNull(view.scale)
+        val document = PdfDocument()
+        try {
+            val sheet = Sheet(document)
+            val spec = view.blanket
+            sheet.text(view.calendar.name, paint(lettering, 24f), 30f)
+            sheet.text("Dal ${Texts.date(view.calendar.startDate)} al ${Texts.date(view.calendar.endDate)}", paint(body, 11f, MUTED), 16f)
+            val size = if (spec.pattern == Pattern.SQUARES) spec.columns * spec.squareCm else spec.widthCm
+            val length = spec.lengthCm(view.calendar.period.days).roundToInt()
+            sheet.text(
+                "${spec.pattern.label}, ${spec.technique.label.lowercase()}, filato ${spec.weight.label.lowercase()}. " +
+                    "Finita misura $size × $length cm, ${Texts.pieces(spec, 1)} al giorno" +
+                    (if (spec.pattern == Pattern.MIN_MAX) " per colore, prima la minima e poi la massima." else ".") +
+                    if (spec.pattern == Pattern.SQUARES) " Ogni fila ha ${spec.columns} quadrati." else "",
+                paint(body, 11f, MUTED), 24f,
+            )
+            sheet.text("I colori", paint(lettering, 16f), 22f)
+            scale.definition.colors.forEachIndexed { index, color ->
+                val shade = view.shades[color]?.let { ", ${it.lineName} ${it.shade}" }.orEmpty()
+                val balls = yarn?.bands?.getOrNull(index)?.balls?.takeIf { it > 0 }?.let { ", ${Texts.balls(it)}" }.orEmpty()
+                sheet.color(listOf(color), "${Texts.capitalize(scale.names[index])}: ${Texts.warmth(scale.definition, index)}, ${Palette.toHex(color)}$shade$balls")
+            }
+            sheet.gap(14f)
+            sheet.text("Le righe, dalla prima", paint(lettering, 16f), 22f)
+            val marked = view.rows.filter { it.marked }.mapTo(HashSet()) { it.date }
+            for (run in WorkRun.group(view.rows.map { it.date to it.bands })) {
+                val dates = if (run.dates.size == 1) Texts.date(run.dates.single()) else "${Texts.date(run.dates.first())} – ${Texts.date(run.dates.last())}"
+                sheet.color(
+                    run.bands.map(scale.definition.colors::get), "${Texts.capitalize(Texts.work(spec, scale.names, run))}   $dates",
+                    checked = run.dates.all { it in marked },
+                )
+            }
+            if (view.rows.size < view.calendar.period.days) {
+                sheet.gap(8f)
+                sheet.text("I giorni che mancano non hanno ancora un colore: ristampa lo schema più avanti.", paint(body, 11f, MUTED), 16f)
+            }
+            sheet.close()
+            target("schema.pdf").apply { outputStream().use(document::writeTo) }
+        } finally {
+            document.close()
+        }
+    }
+
+    fun share(file: File, type: String, title: String) {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        val send = Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // L'anteprima del selettore legge il file da clipData.
+        send.clipData = android.content.ClipData.newUri(context.contentResolver, title, uri)
+        context.startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    private fun target(name: String) = File(File(context.cacheDir, "shared").apply { mkdirs() }, name)
+
+    private fun paint(face: Typeface, size: Float, tint: Int = INK) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = face
+        textSize = size
+        color = tint
+    }
+
+    private fun fit(text: String, paint: Paint, width: Float): String =
+        if (paint.measureText(text) <= width) text else text.take(paint.breakText(text, true, width - paint.measureText("…"), null)).trimEnd() + "…"
+
+    /** Scrive dall'alto in basso e cambia pagina quando serve. */
+    private inner class Sheet(private val document: PdfDocument) {
+        private var number = 0
+        private var page: PdfDocument.Page = start()
+        private var y = MARGIN
+
+        private fun start() = document.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, ++number).create())
+
+        private fun room(height: Float) {
+            if (y + height <= A4_HEIGHT - MARGIN) return
+            close()
+            page = start()
+            y = MARGIN
+        }
+
+        fun gap(height: Float) {
+            y += height
+        }
+
+        fun text(text: String, paint: Paint, height: Float) {
+            val width = A4_WIDTH - 2 * MARGIN
+            var rest = text
+            while (rest.isNotEmpty()) {
+                val fits = paint.breakText(rest, true, width, null)
+                val cut = if (fits == rest.length) fits else rest.lastIndexOf(' ', fits).takeIf { it > 0 } ?: fits
+                val last = cut == rest.length
+                val line = if (last) height else paint.textSize * 1.4f
+                room(line)
+                page.canvas.drawText(rest.take(cut), MARGIN, y + paint.textSize, paint)
+                y += line
+                rest = rest.drop(cut).trimStart()
+            }
+        }
+
+        fun color(colors: List<Int>, text: String, checked: Boolean? = null) {
+            room(18f)
+            val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                color = INK
+                strokeWidth = 0.8f
+            }
+            var x = MARGIN
+            if (checked != null) {
+                page.canvas.drawRoundRect(RectF(x, y + 2, x + 11, y + 13), 2.5f, 2.5f, outline)
+                if (checked) {
+                    page.canvas.drawLine(x + 2.5f, y + 7.5f, x + 5, y + 10.5f, outline)
+                    page.canvas.drawLine(x + 5, y + 10.5f, x + 9, y + 4.5f, outline)
+                }
+                x += 18
+            }
+            for (color in colors) {
+                val box = RectF(x, y + 1, x + 22, y + 14)
+                page.canvas.drawRoundRect(box, 4f, 4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
+                page.canvas.drawRoundRect(box, 4f, 4f, outline)
+                x += 26
+            }
+            val paint = paint(body, 11f)
+            page.canvas.drawText(fit(text, paint, A4_WIDTH - MARGIN - x - 4), x + 4, y + 11.5f, paint)
+            y += 18
+        }
+
+        fun close() {
+            page.canvas.drawText("Pagina $number", MARGIN, A4_HEIGHT - 24f, paint(body, 9f, MUTED))
+            document.finishPage(page)
+        }
+    }
+
+    private companion object {
+        const val WIDTH = 1080
+        const val HEIGHT = 1350
+        const val A4_WIDTH = 595
+        const val A4_HEIGHT = 842
+        const val MARGIN = 44f
+        const val INK = 0xFF4A2C3A.toInt()
+        const val MUTED = 0xFF7A5A68.toInt()
+        const val PAPER = 0xFFFBF0F1.toInt()
+        const val WOOL = 0xFFF0DCE0.toInt()
+        const val BERRY = 0xFFB24A6C.toInt()
+    }
+}

@@ -25,9 +25,34 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - name: Compila, prova e analizza
         run: ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --continue
+      - name: Prepara la chiave di firma
+        # Presente solo se il proprietario l'ha salvata nei segreti del repository.
+        id: key
+        env:
+          KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Compila la versione firmata
+        if: steps.key.outputs.found == 'true'
+        env:
+          SIGNING_storeFile: ${{ runner.temp }}/release.jks
+          SIGNING_storePassword: ${{ secrets.SIGNING_PASSWORD }}
+          SIGNING_keyAlias: temperature-blanket
+          SIGNING_keyPassword: ${{ secrets.SIGNING_PASSWORD }}
+        # Senza cache di configurazione: conserverebbe le password su disco.
+        run: ./gradlew :app:assembleRelease --no-configuration-cache
+      - name: Pubblica l'APK firmato
+        if: steps.key.outputs.found == 'true'
+        uses: actions/upload-artifact@v5
+        with:
+          name: temperature-blanket
+          path: app/build/outputs/apk/release/app-release.apk
       - name: Compila la release con R8
-        # Lenta: basta sulle versioni destinate a main e sulle richieste manuali.
-        if: github.ref == 'refs/heads/main' || github.event_name != 'push'
+        # Lenta: senza chiave basta sulle versioni destinate a main e sulle richieste manuali.
+        if: steps.key.outputs.found != 'true' && (github.ref == 'refs/heads/main' || github.event_name != 'push')
         run: ./gradlew :app:assembleRelease
       - name: Mostra gli avvisi di lint
         if: always()

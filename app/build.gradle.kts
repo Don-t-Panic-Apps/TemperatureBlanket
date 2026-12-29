@@ -1,7 +1,20 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+}
+
+/**
+ * Firma stabile, mai nel repository: `keystore.properties` in locale oppure le variabili d'ambiente della CI.
+ * Senza chiave la release si compila lo stesso, non firmata.
+ */
+val signing = Properties().apply {
+    rootProject.file("keystore.properties").takeIf(File::exists)?.inputStream()?.use(::load)
+    for (key in listOf("storeFile", "storePassword", "keyAlias", "keyPassword")) {
+        providers.environmentVariable("SIGNING_$key").orNull?.let { setProperty(key, it) }
+    }
 }
 
 android {
@@ -15,12 +28,25 @@ android {
         applicationId = "io.github.giuliorossetti.temperatureblanket"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
+        // Cresce a ogni build della CI, così ogni APK aggiorna il precedente.
+        versionCode = providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.toInt() ?: 1
         versionName = "1.0.0"
+    }
+
+    signingConfigs {
+        if (signing.containsKey("storeFile")) {
+            create("release") {
+                storeFile = rootProject.file(signing.getProperty("storeFile"))
+                storePassword = signing.getProperty("storePassword")
+                keyAlias = signing.getProperty("keyAlias")
+                keyPassword = signing.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))

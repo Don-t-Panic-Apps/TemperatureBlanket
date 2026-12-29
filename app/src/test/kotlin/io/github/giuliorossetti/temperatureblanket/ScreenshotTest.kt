@@ -1,6 +1,9 @@
 package io.github.giuliorossetti.temperatureblanket
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
@@ -21,14 +24,18 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.testing.WorkManagerTestInitHelper
 import io.github.giuliorossetti.temperatureblanket.core.Aggregate
+import io.github.giuliorossetti.temperatureblanket.core.BlanketSpec
 import io.github.giuliorossetti.temperatureblanket.core.ColorRamp
 import io.github.giuliorossetti.temperatureblanket.core.DateRange
 import io.github.giuliorossetti.temperatureblanket.core.LocalDays
+import io.github.giuliorossetti.temperatureblanket.core.Pattern
 import io.github.giuliorossetti.temperatureblanket.core.ScaleDefinition
 import io.github.giuliorossetti.temperatureblanket.ui.BlanketApp
 import io.github.giuliorossetti.temperatureblanket.ui.BlanketTheme
 import io.github.giuliorossetti.temperatureblanket.ui.DayDetailContent
+import io.github.giuliorossetti.temperatureblanket.ui.Texts
 import io.github.giuliorossetti.temperatureblanket.ui.shoppingList
+import io.github.giuliorossetti.temperatureblanket.widget.BlanketWidget
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -67,6 +74,7 @@ class ScreenshotTest {
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
         container = AppContainer(app, db, api, clock)
         app.container = container
+        File("build/screenshots").mkdirs()
         val climate: (Long) -> Double = { t ->
             val day = t / 86_400.0
             15 - 9 * cos(2 * PI * (day - 20) / 365.25) + 4 * sin(2 * PI * (day - 0.375)) +
@@ -262,6 +270,108 @@ class ScreenshotTest {
         // Tornare indietro conserva le scelte.
         compose.onNodeWithContentDescription("Indietro").performClick()
         waitForText("L'anno che verrà, il 2027")
+    }
+
+    @Test
+    fun `al lavoro con i ferri in mano`() {
+        val id = seed(ScaleDefinition.absolutePreset)
+        show(id)
+        waitForText("Mi metto a lavorare")
+        compose.onNodeWithText("Mi metto a lavorare").performScrollTo().performClick()
+        waitForText("Al lavoro")
+        shoot("13-lavoro")
+        fun done() = runBlocking { container.repository.observe(id).first()!! }.rows.count { it.marked }
+        val before = done()
+        compose.onNode(hasText("Fatto!") or hasText("Un giorno fatto!")).performClick()
+        waitForText("Ops, torna indietro")
+        compose.waitUntil(10_000) { done() == before + 1 }
+        compose.onNodeWithText("Ops, torna indietro").performScrollTo().performClick()
+        compose.waitUntil(10_000) { done() == before }
+    }
+
+    @Test
+    fun `ogni disegno si vede e si puo scegliere`() {
+        val id = seed(ScaleDefinition.absolutePreset)
+        show(id)
+        for (pattern in Pattern.entries.reversed()) {
+            compose.onNodeWithText("Cestino").performClick()
+            waitForText("Che disegno ti piace?")
+            compose.onNodeWithText(pattern.label).performScrollTo().performClick()
+            compose.waitUntil(10_000) { runBlocking { container.repository.observe(id).first()!!.blanket.pattern } == pattern }
+            compose.onNodeWithText("Coperta").performClick()
+            waitForText("Gli ultimi giorni")
+            shoot("14-${pattern.name.lowercase()}")
+        }
+    }
+
+    @Test
+    fun `scorta e ricordi`() {
+        val id = seed(ScaleDefinition.absolutePreset)
+        runBlocking {
+            container.engine.prepareEstimate(id)
+            container.repository.setMemory(id, LocalDate.of(2026, 12, 8), "Prima neve sulla torre", null)
+        }
+        show(id)
+        waitForText("Diario")
+        compose.onNodeWithText("Diario").performClick()
+        waitForText("Prima neve sulla torre")
+        shoot("15-ricordi")
+        compose.onNodeWithText("Cestino").performClick()
+        waitForText("Che disegno ti piace?")
+        compose.onNodeWithContentDescription("Aggiungi: gomitoli di burro").performScrollTo().performClick()
+        waitForText("Con + e − segna i gomitoli che hai comprato per questa coperta, anche quelli già finiti.")
+        compose.waitUntil(10_000) { runBlocking { container.repository.observe(id).first()!!.stash.values.sum() } == 1 }
+        shoot("16-scorta")
+    }
+
+    @Test
+    fun `impostazioni e promemoria`() {
+        show()
+        compose.onNodeWithContentDescription("Impostazioni").performClick()
+        waitForText("Metti al sicuro il lavoro")
+        compose.onNodeWithText("Ogni settimana").performClick()
+        waitForText("Alle 21:00")
+        shoot("17-impostazioni")
+        assertTrue(container.reminders.current.enabled)
+        compose.onNodeWithText("Mai").performClick()
+        compose.waitForIdle()
+        assertTrue(!container.reminders.current.enabled)
+    }
+
+    @Test
+    fun `date nuove dal menu`() {
+        val id = seed(ScaleDefinition.absolutePreset)
+        show(id)
+        waitForText("Gli ultimi giorni")
+        compose.onNodeWithContentDescription("Altre azioni").performClick()
+        compose.onNodeWithText("Cambia le date").performClick()
+        waitForText("Dal 1 gen 2026")
+        compose.onNodeWithText("Cambia").performClick()
+        waitForText("Gli ultimi giorni")
+    }
+
+    @Test
+    fun `immagine schema e widget`() {
+        val id = seed(ScaleDefinition.absolutePreset)
+        runBlocking {
+            for (pattern in Pattern.entries) {
+                container.repository.setBlanket(id, BlanketSpec(120, 1, pattern = pattern))
+                val view = container.repository.observe(id).first()!!
+                val image = container.exporter.image(view)
+                image.copyTo(File("build/screenshots/18-immagine-${pattern.name.lowercase()}.png"), overwrite = true)
+                val bitmap = BitmapFactory.decodeFile(image.path)
+                assertEquals(1080, bitmap.width)
+                assertTrue((0 until 1080 step 20).map { bitmap.getPixel(it, 700) }.toSet().size > 2)
+            }
+            val view = container.repository.observe(id).first()!!
+            val pdf = container.exporter.pattern(view, container.repository.observeYarn(id).first())
+            pdf.copyTo(File("build/screenshots/19-schema.pdf"), overwrite = true)
+            assertTrue(pdf.length() > 0)
+
+            val widget = BlanketWidget.render(app, container.repository).apply(app, FrameLayout(app))
+            assertEquals("Giovedì 1 gennaio 2026", Texts.longDate(view.nextRow!!.date))
+            assertTrue(widget.findViewById<TextView>(R.id.widget_text).text.contains("gio 1 gen"))
+        }
     }
 
     @Test

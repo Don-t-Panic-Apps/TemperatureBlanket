@@ -113,6 +113,9 @@ interface CalendarDao {
     @Query("SELECT * FROM day_memory WHERE calendarId = :calendarId")
     fun observeMemories(calendarId: Long): Flow<List<DayMemoryEntity>>
 
+    @Query("SELECT * FROM day_memory WHERE calendarId = :calendarId AND date = :date")
+    suspend fun memory(calendarId: Long, date: LocalDate): DayMemoryEntity?
+
     @Query("SELECT DISTINCT photo FROM day_memory WHERE photo IS NOT NULL")
     suspend fun photos(): List<String>
 

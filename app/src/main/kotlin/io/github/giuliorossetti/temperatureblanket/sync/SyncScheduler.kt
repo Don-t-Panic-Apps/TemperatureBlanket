@@ -105,6 +105,7 @@ class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
             retry = retry || result.retry
             if (result.newlyColored.isNotEmpty()) container.notifier.notifyColored(id, result.newlyColored)
         }
+        container.refreshWidget()
         // Concluso o interrotto ogni calendario, non resta nulla da pianificare.
         if (!container.repository.hasActive()) container.scheduler.cancelPeriodic()
         return when {

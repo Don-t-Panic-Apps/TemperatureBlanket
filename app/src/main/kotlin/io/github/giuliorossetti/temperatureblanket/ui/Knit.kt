@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.CircleShape
@@ -25,15 +26,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.giuliorossetti.temperatureblanket.core.BlanketSpec
+import io.github.giuliorossetti.temperatureblanket.core.Pattern
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -98,64 +103,149 @@ private fun stripes(colors: List<Color?>): List<Stripe> = buildList {
     }
 }
 
-/**
- * La coperta sui ferri: il primo giorno in basso, il ferro sull'ultima riga colorata.
- *
- * @param done un colore per giorno dell'intero periodo, null se non ancora colorato
- * @param imagined colori ipotetici dei giorni mancanti, disegnati tenui
- */
-@Composable
-fun BlanketOnNeedles(done: List<Int?>, imagined: List<Int?>, ratio: Float, description: String, modifier: Modifier = Modifier) {
-    val wool = MaterialTheme.colorScheme.surfaceVariant
-    val knob = MaterialTheme.colorScheme.primary
-    Box(
-        modifier.fillMaxWidth().aspectRatio(ratio).semantics { contentDescription = description }.drawWithCache {
-            val margin = 26.dp.toPx()
-            val area = Rect(margin, 12.dp.toPx(), size.width - margin, size.height)
-            val row = area.height / done.size
-            val worked = done.indexOfLast { it != null } + 1
-            val top = area.bottom - worked * row
-            val corner = CornerRadius(8.dp.toPx())
-            val outline = Path().apply { addRoundRect(RoundRect(area, corner)) }
-            val pattern = KnitPattern(area.size, 10.dp.toPx(), 8.dp.toPx())
-            val real = stripes(done.map { it?.let(::Color) })
-            val dream = stripes(imagined.map { it?.let(::Color) })
-            val loops = max(8, (area.width / 10.dp.toPx()).roundToInt())
-            val loop = area.width / loops
-            val lastColor = done.getOrNull(worked - 1)?.let(::Color) ?: bamboo
+/** Un giorno per elemento: i colori da lavorare, oppure null se non ci sono ancora. */
+typealias DayColors = List<Int>?
 
-            onDrawBehind {
-                fun stripe(stripe: Stripe, alpha: Float) = drawRect(
-                    stripe.color, Offset(area.left, area.bottom - (stripe.from + stripe.count) * row),
-                    Size(area.width, stripe.count * row + 0.6f), alpha = alpha,
-                )
-                clipPath(outline) {
-                    drawRect(wool, area.topLeft, area.size)
-                    dream.forEach { stripe(it, 0.42f) }
-                    real.forEach { stripe(it, 1f) }
-                    translate(area.left, area.top) {
-                        clipRect(0f, 0f, area.width, top - area.top) { pattern.draw(this, 0.45f) }
-                        clipRect(0f, top - area.top, area.width, area.height) { pattern.draw(this, 1f) }
-                    }
-                }
-                if (worked < done.size) {
-                    val y = top - 1.dp.toPx()
-                    val start = Offset(6.dp.toPx(), y)
-                    val end = Offset(area.right + 14.dp.toPx(), y)
-                    drawLine(bambooShade, start, end, 7.dp.toPx(), StrokeCap.Round)
-                    drawLine(bamboo, start.copy(y = y - 1.dp.toPx()), end.copy(y = y - 1.dp.toPx()), 4.5.dp.toPx(), StrokeCap.Round)
-                    drawCircle(knob, 7.dp.toPx(), Offset(area.right + 18.dp.toPx(), y))
-                    for (i in 0 until loops) {
-                        drawLine(
-                            lastColor,
-                            Offset(area.left + (i + 0.3f) * loop, y + 6.dp.toPx()),
-                            Offset(area.left + (i + 0.6f) * loop, y - 5.dp.toPx()),
-                            loop * 0.42f, StrokeCap.Round,
-                        )
-                    }
-                }
+class BlanketTints(val wool: Color, val knob: Color)
+
+/** Affianca minima e massima nella sequenza delle strisce; un giorno vuoto occupa lo stesso spazio. */
+private fun strands(days: List<DayColors>, count: Int): List<Color?> =
+    days.flatMap { day -> List(count) { i -> day?.getOrNull(i)?.let(::Color) } }
+
+/**
+ * Disegna la coperta nell'area data, sullo schermo come in un'immagine da condividere.
+ *
+ * @param unit pixel per dp, per proporzionare punti e ferri alla destinazione
+ * @param imagined colori ipotetici dei giorni mancanti, resi tenui
+ */
+class BlanketPainter(
+    private val area: Rect,
+    private val unit: Float,
+    done: List<DayColors>,
+    imagined: List<DayColors>,
+    private val spec: BlanketSpec,
+    private val tints: BlanketTints,
+) {
+    private val squares = spec.pattern == Pattern.SQUARES
+    private val real = strands(done, spec.pattern.strands)
+    private val dream = strands(imagined, spec.pattern.strands)
+    private val worked = real.indexOfLast { it != null } + 1
+    private val texture = KnitPattern(area.size, 10 * unit, 8 * unit)
+    private val realStripes = stripes(real)
+    private val dreamStripes = stripes(dream)
+
+    private val teeth = max(4, (area.width / (32 * unit)).roundToInt())
+    private val tooth = area.width / teeth
+    private val peak = if (spec.pattern == Pattern.ZIGZAG) tooth * 0.42f else 0f
+    private val row = (area.height - peak) / real.size
+
+    fun draw(scope: DrawScope) = with(scope) {
+        when {
+            squares -> squares()
+            spec.pattern == Pattern.ZIGZAG -> zigzag()
+            else -> rows()
+        }
+    }
+
+    private fun DrawScope.rows() {
+        val top = area.bottom - worked * row
+        val outline = Path().apply { addRoundRect(RoundRect(area, CornerRadius(8 * unit))) }
+        fun stripe(stripe: Stripe, alpha: Float) = drawRect(
+            stripe.color, Offset(area.left, area.bottom - (stripe.from + stripe.count) * row),
+            Size(area.width, stripe.count * row + 0.6f), alpha = alpha,
+        )
+        clipPath(outline) {
+            drawRect(tints.wool, area.topLeft, area.size)
+            dreamStripes.forEach { stripe(it, 0.42f) }
+            realStripes.forEach { stripe(it, 1f) }
+            translate(area.left, area.top) {
+                clipRect(0f, 0f, area.width, top - area.top) { texture.draw(this, 0.45f) }
+                clipRect(0f, top - area.top, area.width, area.height) { texture.draw(this, 1f) }
             }
-        },
+        }
+        if (worked < real.size) needle(top - unit)
+    }
+
+    private fun DrawScope.needle(y: Float) {
+        val start = Offset(area.left - 20 * unit, y)
+        val end = Offset(area.right + 14 * unit, y)
+        drawLine(bambooShade, start, end, 7 * unit, StrokeCap.Round)
+        drawLine(bamboo, start.copy(y = y - unit), end.copy(y = y - unit), 4.5f * unit, StrokeCap.Round)
+        drawCircle(tints.knob, 7 * unit, Offset(area.right + 18 * unit, y))
+        val loops = max(8, (area.width / (10 * unit)).roundToInt())
+        val loop = area.width / loops
+        val color = real.getOrNull(worked - 1) ?: bamboo
+        for (i in 0 until loops) {
+            drawLine(
+                color, Offset(area.left + (i + 0.3f) * loop, y + 6 * unit), Offset(area.left + (i + 0.6f) * loop, y - 5 * unit),
+                loop * 0.42f, StrokeCap.Round,
+            )
+        }
+    }
+
+    /** Tutto ciò che sta sotto il bordo superiore della striscia numero [count]. */
+    private fun under(count: Int) = Path().apply {
+        val y = area.bottom - count * row
+        moveTo(area.left, area.bottom + unit)
+        lineTo(area.left, y)
+        for (i in 0 until teeth) {
+            lineTo(area.left + (i + 0.5f) * tooth, y - peak)
+            lineTo(area.left + (i + 1) * tooth, y)
+        }
+        lineTo(area.right, area.bottom + unit)
+        close()
+    }
+
+    private fun DrawScope.zigzag() = clipPath(under(real.size)) {
+        drawRect(tints.wool, area.topLeft, area.size)
+        // Dall'alto in basso: ogni striscia copre la parte inferiore di quella sopra.
+        for (stripe in dreamStripes.asReversed()) {
+            // I giorni già colorati coprono comunque la loro parte.
+            drawPath(under(stripe.from + stripe.count), lerp(tints.wool, stripe.color, 0.42f))
+        }
+        if (dreamStripes.isNotEmpty() && dreamStripes.first().from > 0) drawPath(under(dreamStripes.first().from), tints.wool)
+        for (stripe in realStripes.asReversed()) drawPath(under(stripe.from + stripe.count), stripe.color)
+        translate(area.left, area.top) { texture.draw(this, 0.75f) }
+    }
+
+    private fun DrawScope.squares() {
+        val side = area.width / spec.columns
+        for (i in real.indices) {
+            val corner = Offset(area.left + i % spec.columns * side, area.top + i / spec.columns * side)
+            val color = real[i] ?: dream.getOrNull(i)?.let { lerp(tints.wool, it, 0.42f) } ?: tints.wool
+            fun box(inset: Float, round: Float, tint: Color, stroke: Float?) = drawRoundRect(
+                tint, corner + Offset(inset, inset), Size(side - inset * 2, side - inset * 2), CornerRadius(round),
+                style = if (stroke == null) Fill else Stroke(stroke),
+            )
+            box(side * 0.03f, side * 0.16f, color, null)
+            box(side * 0.2f, side * 0.2f, Color.White.copy(alpha = 0.45f), side * 0.07f)
+            box(side * 0.31f, side * 0.16f, shade.copy(alpha = 0.22f), side * 0.07f)
+            drawCircle(Color.White.copy(alpha = 0.6f), side * 0.08f, corner + Offset(side / 2, side / 2))
+        }
+    }
+
+    companion object {
+        /** Larghezza su altezza, vicina a quella vera ma sempre leggibile sullo schermo. */
+        fun ratio(spec: BlanketSpec, days: Int): Float {
+            if (spec.pattern == Pattern.SQUARES) return spec.columns / ceil(days / spec.columns.toFloat())
+            return (spec.widthCm / spec.lengthCm(days.toLong())).toFloat().coerceIn(0.62f, 1.5f)
+        }
+    }
+}
+
+/** La coperta in lavorazione, sui ferri quando è a righe. */
+@Composable
+fun Blanket(done: List<DayColors>, imagined: List<DayColors>, spec: BlanketSpec, description: String, modifier: Modifier = Modifier) {
+    val tints = BlanketTints(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.primary)
+    // I ferri sporgono ai lati; gli altri disegni non ne hanno bisogno.
+    val sides = if (spec.pattern == Pattern.ROWS || spec.pattern == Pattern.MIN_MAX) 26.dp else 4.dp
+    Box(
+        modifier.fillMaxWidth().padding(start = sides, end = sides, top = 12.dp).aspectRatio(BlanketPainter.ratio(spec, done.size))
+            .semantics { contentDescription = description }
+            .drawWithCache {
+                val painter = BlanketPainter(Rect(Offset.Zero, size), density, done, imagined, spec, tints)
+                onDrawBehind { painter.draw(this) }
+            },
     )
 }
 
