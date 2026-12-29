@@ -14,6 +14,13 @@ App Android nativa per chi lavora a maglia o all'uncinetto una coperta delle tem
 - **Località** da ricerca, da posizione approssimativa letta una sola volta, o da coordinate. Non serve mai la posizione in background.
 - **Tre aggregati** delle temperature orarie: media, mediana e media IQR. Cambiarli ricolora il calendario senza riscaricare nulla.
 - **Due scale** a fasce discrete: soglie assolute in °C, oppure percentili dello storico locale nella stessa stagione. Si sceglie il numero di fasce (da 2 a 20), le soglie, una delle sei palette o i singoli colori, sia alla creazione sia dopo, con anteprima dei giorni che cambierebbero.
+- **Al lavoro**: un colore, un pulsante grande e lo schermo sempre acceso, con i giorni uguali raggruppati ("3 righe di burro, poi una di miele").
+- **Quattro disegni**: a righe, a zig-zag, a quadrati, oppure con minima e massima di ogni giorno.
+- **Scorta**: segni i gomitoli comprati, l'app dice quanti ne mancano e avvisa quando un colore sta finendo.
+- **Ricordi**: una nota e una foto per i giorni speciali.
+- **Condivisione**: un'immagine della coperta e uno schema PDF da stampare e spuntare.
+- **Widget e promemoria**, giornaliero o settimanale, che tace quando sei in pari.
+- **Copia di sicurezza** in un file, da recuperare anche su un altro telefono.
 - **Righe fatte**: segni i giorni già lavorati, uno per uno o tutti fino a una data. Il segno è indipendente dal colore e resta a ogni ricalcolo.
 - **Aggiornamento automatico** con recupero dei giorni saltati e una sola notifica per i nuovi colori.
 
@@ -41,7 +48,19 @@ Servono JDK 17 o successivo e l'SDK Android con la piattaforma 37.1, che Gradle 
 ./gradlew :app:lintDebug
 ```
 
-Non servono chiavi API. Per una release firmata configura la tua chiave fuori dal repository: `*.jks` e `keystore.properties` sono già ignorati.
+Non servono chiavi API.
+
+### Firma stabile
+
+Android installa un aggiornamento solo se è firmato con la stessa chiave. Gli APK di debug della CI hanno una firma diversa a ogni build: vanno bene per provare, non per usare l'app un anno intero. Per averne una stabile, una volta sola e dal proprio computer:
+
+```bash
+./tools/crea_chiave.sh
+```
+
+Lo script crea la chiave in `~/temperature-blanket.jks` e la salva nei segreti del repository. Da quel momento ogni build pubblica anche l'artefatto `temperature-blanket`, firmato e con numero di versione crescente. **Conserva file e password**: senza, gli aggiornamenti non si installano più. In locale si può usare un `keystore.properties` con `storeFile`, `storePassword`, `keyAlias` e `keyPassword`; chiavi e password non finiscono mai nel repository.
+
+Senza chiave, la release con R8 si compila su `main`, a mano, o quando il messaggio di commit contiene `[release]`.
 
 La CI (`.github/workflows/ci.yml`) esegue test, lint e build a ogni push e pubblica fra gli artefatti l'APK di debug e le schermate prodotte dai test.
 
@@ -82,6 +101,21 @@ Ogni fascia comprende il limite inferiore ed esclude quello superiore.
 Le fasce si possono aggiungere ai due estremi, dividere, togliere o generare tutte della stessa ampiezza. Cambiando il numero di fasce la palette si ridistribuisce, mentre i colori scelti a mano restano alle loro fasce.
 
 Le soglie percentili sono congelate con periodo, fonte e versione, per tutti e tre gli aggregati. Ogni modifica o ricalibrazione crea una **nuova versione proposta**: vedi quali giorni cambierebbero e decidi se applicarla.
+
+## Copia di sicurezza
+
+Il file ZIP contiene `backup.json`, con coperte, colori, giorni, righe fatte, misure, lana, scorta e note, più le foto dei ricordi. Restano fuori le temperature orarie e gli anni passati, che si riscaricano da sé. Il recupero sostituisce tutto in un'unica transazione: se il file è incompleto, alterato o di una versione più recente, i dati presenti restano com'erano.
+
+Anche la copia automatica di Android è attiva, senza le foto, che ne supererebbero il limite. Le foto dei ricordi sono copie ridotte e prive di posizione, salvate nello spazio privato dell'app.
+
+## Disegni
+
+| Disegno | Colori al giorno | Consumo |
+|---|---|---|
+| A righe | 1 | filo per riga, come sotto |
+| A zig-zag | 1 | 20% in più, stima approssimata |
+| A quadrati | 1 | stesso filo a parità di superficie, codine a ogni quadrato |
+| Minima e massima | 2 | due righe al giorno, solo con i colori in base ai gradi |
 
 ## Stima dei gomitoli
 
@@ -124,7 +158,7 @@ Le tinte vengono da [temperature-blanket.com](https://temperature-blanket.com), 
 - **Risoluzione.** ERA5-Land ha celle di circa 11 km. I valori descrivono l'area, non una via né una stazione.
 - **Percentili e fonti.** Un giorno provvisorio proviene da una fonte diversa dallo storico di confronto; la differenza sparisce al consolidamento.
 - **Gomitoli.** È una stima: la tensione della mano può spostarla parecchio. Conviene comprare filato restituibile o tenere conto del bagno di colore.
-- L'interfaccia è solo in italiano, e il periodo di un calendario non si modifica dopo la creazione.
+- L'interfaccia è solo in italiano, e il promemoria può arrivare con qualche minuto di ritardo.
 
 ## Fonti e attribuzioni
 
