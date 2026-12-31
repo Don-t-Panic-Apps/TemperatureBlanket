@@ -25,7 +25,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.giuliorossetti.temperatureblanket"
+        // Identifica l'app sul Play Store e non si può più cambiare. Il codice conserva il suo namespace, che non si vede.
+        applicationId = "io.github.dontpanicapps.temperatureblanket"
         minSdk = 26
         targetSdk = 37
         // Cresce a ogni build della CI, così ogni APK aggiorna il precedente.

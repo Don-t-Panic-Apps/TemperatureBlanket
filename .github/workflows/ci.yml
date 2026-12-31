@@ -78,6 +78,7 @@ jobs:
           if [ "$SIGNED" = true ]; then cp app/build/outputs/bundle/release/app-release.aab play-store/temperature-blanket.aab; fi
           file play-store/*/images/*.png play-store/*/images/phoneScreenshots/*.png
           ls -l app/build/outputs/bundle/release 2>/dev/null || true
+          grep -hE "applicationId|versionCode|versionName" app/build/outputs/apk/release/output-metadata.json || true
       - name: Conserva il materiale per il Play Store
         uses: actions/upload-artifact@v5
         with:
