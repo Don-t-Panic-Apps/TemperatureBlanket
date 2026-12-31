@@ -214,4 +214,4 @@ Le coordinate scelte vengono inviate soltanto a Open-Meteo per ottenere i dati. 
 
 ---
 
-Temperature Blanket è un'app di [Don't Panic Apps](https://github.com/Don-t-Panic-Apps).
+Temperature Blanket è un'app di [Don't Panic Apps](https://don-t-panic-apps.github.io/).

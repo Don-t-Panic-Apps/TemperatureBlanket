@@ -19,7 +19,7 @@ APP = "temperature-blanket.apk"
 # I social vogliono indirizzi completi, anche per l'immagine di anteprima.
 HOME = "https://don-t-panic-apps.github.io/TemperatureBlanket/"
 ORG = "Don't Panic Apps"
-ORG_URL = "https://github.com/Don-t-Panic-Apps"
+ORG_URL = "https://don-t-panic-apps.github.io/"
 # L'immagine del profilo su GitHub, usata finché non c'è un logo in sito/organizzazione.png.
 ORG_LOGO = "https://avatars.githubusercontent.com/u/375123362?s=200&v=4"
 # Le palette dell'app, con i nomi che lei stessa dà ai colori.
@@ -63,6 +63,8 @@ def page(t, mb, has_logo, template="modello.html"):
         home=HOME, address=HOME + t["path"], preview=f"{HOME}anteprima-{lang}.jpg",
         credits=t["credits"], button=button,
         made=t["made"].format(org=f'<a href="{ORG_URL}">{e(ORG)}</a>'),
+        org_url=ORG_URL,
+        org_mark=f'<img src="{t["base"]}organizzazione.png" width="96" height="96" alt="" loading="lazy">' if has_logo else "",
         org_logo=f'<a href="{ORG_URL}"><img src="{t["base"]}organizzazione.png" width="64" height="64" alt="{e(ORG)}"></a>' if has_logo else "",
         how="\n".join(f"<li><h3>{e(a)}</h3><p>{e(b)}</p></li>" for a, b in t["how"]),
         shots="\n".join(f'<li>{phone(n, alt)}<div><h3>{e(a)}</h3><p>{e(b)}</p></div></li>' for n, a, b, alt in t["shots"]),

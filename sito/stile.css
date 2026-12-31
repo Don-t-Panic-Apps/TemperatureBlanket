@@ -161,6 +161,13 @@ summary { cursor: pointer; font-weight: 700; font-size: 1.2rem; padding: 1rem 0 
 .counting { margin-top: 2rem; min-height: 5.5rem }
 #counted { display: block; margin-top: .75rem; font-weight: 700 }
 .end p { margin-left: auto; margin-right: auto }
+.family { display: flex; align-items: center; gap: 1.75rem; padding: 2rem clamp(1.25rem, 4vw, 2.5rem); margin-bottom: 4rem; background: var(--milk); border: 3px dashed var(--thread); border-radius: 28px }
+.family img { flex: none; border-radius: 22px }
+.family h2 { font-size: clamp(1.5rem, 3.4vw, 2rem); margin-bottom: .5rem }
+.family p { margin-bottom: .5rem }
+.button.second { background: var(--blush); color: var(--on-blush); font-size: 1.1rem; padding: .85rem 1.6rem; margin-bottom: 0; box-shadow: none }
+a.button.second:hover { background: color-mix(in srgb, var(--blush) 85%, var(--berry)) }
+@media (max-width: 40rem) { .family { flex-direction: column; text-align: center; gap: 1rem } }
 footer { color: var(--soft); font-size: 1rem; padding-bottom: 4rem }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } * { transition: none !important } }
 .plain { padding-left: 0 }
