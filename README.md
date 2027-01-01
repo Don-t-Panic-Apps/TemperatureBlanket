@@ -23,6 +23,7 @@ App Android nativa per chi lavora a maglia o all'uncinetto una coperta delle tem
 - **Ricordi**: una nota e una foto per i giorni speciali.
 - **Condivisione**: un'immagine della coperta e uno schema PDF da stampare e spuntare.
 - **Widget e promemoria**, giornaliero o settimanale, che tace quando sei in pari.
+- **Apertura animata**: due secondi e mezzo di maglia e pecorella mentre l'app si prepara. Un tocco la salta; non compare arrivando da una notifica o dal widget, né con le animazioni di sistema disattivate.
 - **Copia di sicurezza** in un file, da recuperare anche su un altro telefono.
 - **Righe fatte**: segni i giorni già lavorati, uno per uno o tutti fino a una data. Il segno è indipendente dal colore e resta a ogni ricalcolo.
 - **Aggiornamento automatico** con recupero dei giorni saltati e una sola notifica per i nuovi colori.

@@ -1,17 +1,21 @@
 package io.github.giuliorossetti.temperatureblanket
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import io.github.giuliorossetti.temperatureblanket.ui.BlanketApp
 import io.github.giuliorossetti.temperatureblanket.ui.BlanketTheme
+import io.github.giuliorossetti.temperatureblanket.ui.Opening
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,9 +34,15 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) readIntent(intent)
         val container = (application as BlanketApplication).container
+        // Solo partendo da zero: chi arriva da una notifica o dal widget va dritto al suo lavoro.
+        val welcome = savedInstanceState == null && requestedCalendar == null && ValueAnimator.areAnimatorsEnabled()
         setContent {
             BlanketTheme {
-                BlanketApp(container, requestedCalendar, onRequestHandled = { requestedCalendar = null }, onLanguageChanged = ::recreate)
+                var opening by rememberSaveable { mutableStateOf(welcome) }
+                Box {
+                    BlanketApp(container, requestedCalendar, onRequestHandled = { requestedCalendar = null }, onLanguageChanged = ::recreate)
+                    if (opening) Opening { opening = false }
+                }
             }
         }
         lifecycleScope.launch {

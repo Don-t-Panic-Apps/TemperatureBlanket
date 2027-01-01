@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Lo stesso sfondo del tema: fra il tocco sull'icona e l'app non ci sono salti di colore. -->
+    <color name="paper">#FFFBF0F1</color>
     <color name="widget_paper">#FFFFFBFA</color>
     <color name="widget_ink">#FF4A2C3A</color>
     <color name="widget_muted">#FF7A5A68</color>

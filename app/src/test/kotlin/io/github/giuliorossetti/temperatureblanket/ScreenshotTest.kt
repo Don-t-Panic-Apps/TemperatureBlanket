@@ -16,6 +16,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -45,6 +47,7 @@ import io.github.giuliorossetti.temperatureblanket.ui.BlanketTheme
 import io.github.giuliorossetti.temperatureblanket.ui.DayDetailContent
 import io.github.giuliorossetti.temperatureblanket.ui.Exporter
 import io.github.giuliorossetti.temperatureblanket.ui.NewCalendarViewModel
+import io.github.giuliorossetti.temperatureblanket.ui.Opening
 import io.github.giuliorossetti.temperatureblanket.ui.Texts
 import io.github.giuliorossetti.temperatureblanket.ui.shoppingList
 import io.github.giuliorossetti.temperatureblanket.widget.BlanketWidget
@@ -400,6 +403,33 @@ class ScreenshotTest {
         compose.onNodeWithText("Mai").performClick()
         compose.waitForIdle()
         assertTrue(!container.reminders.current.enabled)
+    }
+
+    @Test
+    fun `il sipario all'apertura si alza da solo`() {
+        var ended = 0
+        compose.mainClock.autoAdvance = false
+        compose.setContent { BlanketTheme { Opening { ended++ } } }
+        var last = 0L
+        for (moment in listOf(400L, 800L, 1350L, 1700L, 2200L)) {
+            compose.mainClock.advanceTimeBy(moment - last)
+            last = moment
+            shoot("40-apertura-$moment")
+        }
+        assertEquals(0, ended)
+        compose.mainClock.advanceTimeBy(400)
+        assertEquals(1, ended)
+    }
+
+    @Test
+    fun `un tocco salta l'apertura`() {
+        var ended = 0
+        compose.mainClock.autoAdvance = false
+        compose.setContent { BlanketTheme { Opening { ended++ } } }
+        compose.mainClock.advanceTimeBy(300)
+        compose.onRoot().performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(600)
+        assertEquals(1, ended)
     }
 
     @Test
