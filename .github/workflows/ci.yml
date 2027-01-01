@@ -67,16 +67,18 @@ jobs:
           mkdir -p play-store
           cp -r fastlane/metadata/android/. docs/play-store.md play-store/
           for pair in it:it-IT en:en-GB; do
-            folder="play-store/${pair#*:}/images/phoneScreenshots"
-            mkdir -p "$folder"
-            n=1
-            for screen in coperta lavoro cestino lana diario modelli; do
-              cp "app/build/screenshots/sito/${pair%%:*}/$screen.png" "$folder/$n-$screen.png"
-              n=$((n + 1))
+            for device in sito:phoneScreenshots tablet7:sevenInchScreenshots tablet10:tenInchScreenshots; do
+              folder="play-store/${pair#*:}/images/${device#*:}"
+              mkdir -p "$folder"
+              n=1
+              for screen in coperta lavoro cestino lana diario modelli; do
+                cp "app/build/screenshots/${device%%:*}/${pair%%:*}/$screen.png" "$folder/$n-$screen.png"
+                n=$((n + 1))
+              done
             done
           done
           if [ "$SIGNED" = true ]; then cp app/build/outputs/bundle/release/app-release.aab play-store/temperature-blanket.aab; fi
-          file play-store/*/images/*.png play-store/*/images/phoneScreenshots/*.png
+          file play-store/*/images/*.png play-store/*/images/*Screenshots/*.png
           ls -l app/build/outputs/bundle/release 2>/dev/null || true
           grep -hE "applicationId|versionCode|versionName" app/build/outputs/apk/release/output-metadata.json || true
       - name: Conserva il materiale per il Play Store

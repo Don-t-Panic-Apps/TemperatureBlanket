@@ -454,8 +454,24 @@ class ScreenshotTest {
     @Config(qualifiers = "en-rGB-w432dp-h768dp-400dpi")
     fun `schermate inglesi per il sito`() = siteScreens("en")
 
-    /** Le immagini mostrate dal sito: vengono dall'app vera, così non invecchiano. */
-    private fun siteScreens(language: String) {
+    @Test
+    @Config(qualifiers = "it-rIT-w612dp-h1088dp-xhdpi")
+    fun `schermate italiane per tablet da 7 pollici`() = siteScreens("it", "tablet7")
+
+    @Test
+    @Config(qualifiers = "en-rGB-w612dp-h1088dp-xhdpi")
+    fun `schermate inglesi per tablet da 7 pollici`() = siteScreens("en", "tablet7")
+
+    @Test
+    @Config(qualifiers = "it-rIT-w810dp-h1440dp-xhdpi")
+    fun `schermate italiane per tablet da 10 pollici`() = siteScreens("it", "tablet10")
+
+    @Test
+    @Config(qualifiers = "en-rGB-w810dp-h1440dp-xhdpi")
+    fun `schermate inglesi per tablet da 10 pollici`() = siteScreens("en", "tablet10")
+
+    /** Le immagini del sito e del Play Store: vengono dall'app vera, così non invecchiano. */
+    private fun siteScreens(language: String, folder: String = "sito") {
         assertEquals(language, Language.current.tag)
         val year = DateRange(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31))
         val name = t("Il nostro 2026", "Our 2026")
@@ -476,7 +492,7 @@ class ScreenshotTest {
             container.engine.prepareEstimate(id)
             id
         }
-        fun save(screen: String) = shoot("sito/$language/$screen")
+        fun save(screen: String) = shoot("$folder/$language/$screen")
         fun back() = compose.onNodeWithContentDescription(t("Indietro", "Back")).performClick()
         show()
         waitForText(name)

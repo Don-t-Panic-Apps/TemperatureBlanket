@@ -6,7 +6,7 @@ La CI prepara tutto nell'artefatto **`play-store`**: i testi e le immagini della
 |---|---|
 | Titolo, descrizioni, novità | `fastlane/metadata/android/<lingua>/` |
 | Icona 512×512 e copertina 1024×500 | `fastlane/metadata/android/<lingua>/images/`, da `tools/grafica_store.py` |
-| Schermate 1080×1920 | prodotte dai test, solo nell'artefatto |
+| Schermate per telefono e per tablet da 7 e 10 pollici | prodotte dai test, solo nell'artefatto |
 | Informativa sulla privacy | `privacy.html` e `it/privacy.html` nel sito |
 
 ## Ordine consigliato
